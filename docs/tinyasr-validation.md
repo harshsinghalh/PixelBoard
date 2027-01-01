@@ -4,15 +4,28 @@ This fork adds a separate offline dictation route inside the original PixelBoard
 
 [Candidate source](https://github.com/harshsinghalh/PixelBoard/commit/21853cfb8a82a0a7036f19616dbd61ffa769ae37) · [GitHub Actions test run](https://github.com/harshsinghalh/PixelBoard/actions/runs/53123807372)
 
+## Latest Android result
+
+The [Android 14 emulator run](https://github.com/harshsinghalh/PixelBoard/actions/runs/53150823204) verified the published APK by SHA-256 and signature before installing it. Both synthetic utterances reached the test app through PixelBoard's own input service. The second transcription had two word substitutions, so **the accuracy check failed**. The test still requires both phrases to match.
+
+| Synthetic input to the emulator microphone | Text inserted by TinyASR | Result |
+| --- | --- | --- |
+| Hello world. | Hello world! | Both words correct, punctuation changed |
+| The quick brown fox jumps. | The quick round such jumps. | Two incorrect words |
+
+The test played the first example at 48 kHz stereo and the second at 16 kHz mono, opening a fresh editor for each. The phrases and sample rates both changed, so this test cannot isolate the cause of the errors. It did not type either phrase into the editor. The regular keys delivered 20 letters from 20 taps. The shortcut disappeared in the password field and the crash log was empty.
+
+The emulator translated ARM64 on an x86-64 host. It took about 9 and 15 seconds to start recording. The test read back each result about one minute after tapping Done, including the wait for keyboard restoration and UI automation. These are slow emulator timings. Actual phone speed and microphone accuracy are unknown. Keep a second keyboard available when testing.
+
 ## Package checks
 
 The build checks the Google-signed Gboard 18.8.4 input and uses PixelBoard 1.4.3's own patch and signing workflow. The app package is `com.akshaykadam.pixelboard`. The Android input service is `com.android.inputmethod.latin.LatinIME`. Both are the same as upstream.
 
-The candidate has 196,908,791 bytes. Its SHA-256 is `456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a`.
+The [public APK](https://github.com/harshsinghalh/PixelBoard/releases/download/pixelboard-1.4.3-tinyasr-preview1/PixelBoard-1.4.3-TinyASR-arm64.apk?download=1) matches the candidate byte for byte in an [unauthenticated download check](https://github.com/harshsinghalh/PixelBoard/actions/runs/53125618209). It has 196,908,791 bytes. Its SHA-256 is `456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a`.
 
-The signed package passed APK signature verification, 16 KB ZIP alignment, checks for the original settings and voice hooks, and checks for the bundled models. All 17 upstream native libraries are byte-identical to the published PixelBoard 1.4.3 release. TinyASR adds one ARM64 library. There are no additional Android permissions.
+The signed package passed APK signature verification, 16 KB ZIP alignment, checks for the original settings and voice hooks, and checks for the bundled models. All 139 files under the original assets directory and all 17 upstream native libraries are byte-identical to the published PixelBoard 1.4.3 release. TinyASR adds one ARM64 library. There are no additional Android permissions.
 
-The fork uses its own development signing identity. Android requires matching signing identities for an in-place update. Keep a backup of important settings. The official in-app updater is unavailable on this build.
+The fork uses its own development signing identity. Android requires matching signing identities for an in-place update. Keep a backup of important settings. The upstream [build script](../build.sh) leaves its updater disabled with this signing identity. The [settings patch](../pixelboard-patches/patches/src/main/kotlin/com/akshaykadam/pixelboard/patches/gboard/shared/GboardPatchesSettingsPatch.kt) also excludes the APK sharing row and its icon in that case. Share the GitHub link instead.
 
 ## Host and speech tests
 
@@ -33,17 +46,36 @@ Each language below has two short [FLEURS](https://huggingface.co/datasets/googl
 
 | Language | Reference words | Word edits |
 | --- | ---: | ---: |
+| English | 48 | 6 |
+| Spanish | 48 | 2 |
+| Italian | 42 | 2 |
+| Portuguese | 49 | 4 |
 | Hindi | 57 | 7 |
 | Marathi | 34 | 6 |
 | Urdu | 64 | 11 |
 
-These clips are a small functional check. Dictation accuracy depends on the speaker, microphone, background noise and chosen language. Spanish, Italian and Portuguese have model loading and silence checks only.
+The Spanish and Italian checks used the pinned streaming C API directly with the Latin language pack, 20 ms frames and a 400 ms silence tail. The other five used the desktop JNI adapter. These 14 clips are a small functional check. Dictation accuracy depends on the speaker, microphone, background noise and chosen language.
+
+### Orb rendering
+
+I extracted the three Orb files from the public APK and loaded them with external requests blocked in desktop Chromium at 340 × 246. The WebGL 2 canvas rendered the original space scene and the white surface highlights in response to simulated voice levels. Four horizontal pointer swipes advanced through Liquid Voice, Galactic Core, Quantum Pulse and back to Singularity. After another 30.5 seconds the scene had advanced to Liquid Voice. No shader or JavaScript errors were reported. The Android emulator showed the simpler native meter. The full shader still needs a hardware-accelerated Android WebView check.
 
 ## Device coverage
 
 GitHub built and signed the candidate and its desktop and simulated Android test job passed. The first emulator jobs failed. Android 13's current SDK images advertised only x86-64, and Android 14's initial test timed out while the cold model was still preparing. Follow-up runs used the same signed file verified by SHA-256.
 
 On Android 14 with ARM64 translation, the original LatinIME registered and committed 20 letters from 20 taps. The original Advanced settings page displayed the existing Rambler switch and the new TinyASR control. The optional Graphite theme and separate offline shortcut were visible together. Disabling the styling restores the previous key backgrounds in the geometry tests.
+
+### Earlier Android 14 input checks
+
+| Test | Observation |
+| --- | --- |
+| [Public APK and permissions](https://github.com/harshsinghalh/PixelBoard/actions/runs/53125802467) | Listening opened and the shortcut disappeared in a password field. The first virtual sound played after recording ended. |
+| [Host audio routing](https://github.com/harshsinghalh/PixelBoard/actions/runs/53126599761) | Android was recording during playback, but the virtual source had no consumers and the job timed out before reading the editor. |
+| [Cold start](https://github.com/harshsinghalh/PixelBoard/actions/runs/53149170113) and [retry](https://github.com/harshsinghalh/PixelBoard/actions/runs/53149619668) | Android reported an open input view despite a blank keyboard area. The test now checks two frames for visible keys and still requires all 20 characters. This only changes the test. |
+| [Emulator microphone](https://github.com/harshsinghalh/PixelBoard/actions/runs/53150086566) | The public build accepted all 20 taps. The meter responded to a synthetic “Hello world.” and the status changed to Finishing. The ordinary keyboard returned and password protection passed. No transcript reached the editor. The ARM64 library recognized the recorded phrase in isolation. |
+
+### Other Android versions
 
 On [Android 13 with an older ARM-capable Google system image](https://github.com/harshsinghalh/PixelBoard/actions/runs/53124582726), all 20 taps reached the editor, then the decoder process aborted in the native translation layer while opening settings. TinyASR had not been enabled. This is a failed compatibility test, and there is no verified physical Android 13 result.
 
