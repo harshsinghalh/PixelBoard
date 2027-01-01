@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Disposable CI emulator only. Never select another IME or enter text on a real phone.
+set -euo pipefail
+cd "$(dirname "$0")/../../liquid"
+[[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Run on a disposable Actions runner"; exit 1; }
+out="$PWD/build/device"
+mkdir -p "$out/result"
+bash tests/device/build.sh
+image="system-images;android-${EMULATOR_API:-30};${EMULATOR_FLAVOR:-google_apis};x86_64"
+sdkmanager "emulator" "$image" >"$out/sdk.log"
+echo no | avdmanager create avd --name keyboard-test --package "$image" --device "pixel_2"
+export ANDROID_SERIAL=emulator-5554
+if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+adb start-server
+"$ANDROID_HOME/emulator/emulator" -avd keyboard-test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim \
+    -no-audio -gpu swiftshader_indirect -no-metrics -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
+emulator_pid=$!
+cleanup() {
+    if kill -0 "$emulator_pid" 2>/dev/null; then
+        timeout 8 adb logcat -d -b crash -t 120 >"$out/result/crashes.txt" || true
+        timeout 8 adb logcat -d -v brief -s PixelBoard AndroidRuntime libc DEBUG |
+            tail -n 140 >"$out/result/keyboard-log.txt" || true
+        timeout 12 adb exec-out screencap -p >"$out/result/final.png" || true
+        timeout 5 adb emu kill || true
+    fi
+    tail -12 "$out/emulator.log"
+}
+trap cleanup EXIT
+for i in {1..120}; do
+    kill -0 "$emulator_pid"
+    if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+    sleep 2
+done
+[[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+adb shell getprop ro.product.cpu.abilist | grep x86_64
+adb shell input keyevent 82
+adb install "$out/Editor.apk"
+adb shell getprop ro.product.cpu.abilist | tee "$out/result/abis.txt" | grep arm64-v8a
+adb install build/PixelBoard-1.4.3-TinyASR-arm64.apk
+package=com.akshaykadam.pixelboard
+ime=$package/com.android.inputmethod.latin.LatinIME
+adb shell ime list -a -s | grep -F "$ime"
+adb shell ime enable "$ime"
+adb shell ime set "$ime"
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell am start -W -n org.pixelboard.probe/.Editor
+for i in {1..25};do
+    adb shell dumpsys input_method >"$out/method.txt"
+    if grep -q 'mInputShown=true' "$out/method.txt" && adb shell pidof "$package" >/dev/null;then break;fi
+    sleep 1
+done
+sleep 5
+adb shell dumpsys input_method >"$out/method.txt"
+grep -E 'mCurId=|mCurMethodId=|mInputShown=' "$out/method.txt"
+grep -F "$ime" "$out/method.txt" | grep -E 'mCurId=|mCurMethodId='
+grep -q 'mInputShown=true' "$out/method.txt"
+adb shell pidof "$package"
+adb exec-out screencap -p >"$out/result/keyboard.png"
+adb shell wm size
+adb shell 'for i in $(seq 1 20);do input tap 537 1430;done'
+sleep 1
+adb shell uiautomator dump /sdcard/editor.xml
+adb exec-out cat /sdcard/editor.xml >"$out/result/editor.xml"
+python3 - "$out/result/editor.xml" <<'PY'
+import sys,xml.etree.ElementTree as ET
+editors=[e for e in ET.parse(sys.argv[1]).iter('node') if e.get('class')=='android.widget.EditText']
+assert editors and editors[0].get('focused')=='true'
+assert editors[0].get('text') not in ('',None,'Type or dictate a message'), 'No tap committed to the editor'
+print("Characters received from 20 taps:",len(editors[0].get('text')))
+PY
+adb exec-out screencap -p >"$out/result/typing.png"
+adb shell am start -W -n "$package/com.google.android.apps.inputmethod.latin.preference.SettingsActivity"
+sleep 4
+adb shell uiautomator dump /sdcard/settings.xml
+adb exec-out cat /sdcard/settings.xml >"$out/result/settings.xml"
+adb exec-out screencap -p >"$out/result/settings.png"
+if [[ "${CHECK_OFFLINE_VOICE:-true}" == true ]]; then
+    python3 ../.github/scripts/check_pixelboard_options.py
+fi
+if adb logcat -b crash -d | grep -F "$package";then exit 1;fi

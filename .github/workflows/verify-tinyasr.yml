@@ -1,0 +1,58 @@
+name: Retest the signed PixelBoard candidate
+on:
+  push:
+    branches: [feature/pixelboard-native-tinyasr]
+    paths:
+      - '.github/workflows/verify-tinyasr.yml'
+      - '.github/scripts/check_pixelboard_options.py'
+      - '.github/scripts/test_ime.sh'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  emulator:
+    if: github.repository == 'harshsinghalh/PixelBoard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 30
+            flavor: google_apis
+          - api: 34
+            flavor: google_apis_playstore
+    env:
+      EMULATOR_API: ${{ matrix.api }}
+      EMULATOR_FLAVOR: ${{ matrix.flavor }}
+      CHECK_OFFLINE_VOICE: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53121633963
+          github-token: ${{ github.token }}
+          name: PixelBoard-TinyASR-arm64
+          path: liquid/build
+      - name: Check the signed build and install the test SDK
+        run: |
+          echo '219d8d3ba81c818a5fb6f629167b338cf7ad4811a4a44106634d73e0d13811b1  liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk' | sha256sum -c -
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk
+      - name: Check original keyboard, voice, glass and password handling
+        run: bash .github/scripts/test_ime.sh
+      - name: Save only the disposable emulator's test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keyboard-API-${{ matrix.api }}
+          path: liquid/build/device/result/
+          if-no-files-found: ignore
+          retention-days: 7
