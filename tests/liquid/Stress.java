@@ -99,13 +99,23 @@ public final class Stress extends Instrumentation {
     }
     private void checkText(EditText field,String expected) {
         String[] observed={""};
-        try {
-            await(()->{
-                runOnMainSync(()->observed[0]=field.getText().toString());
-                return observed[0].equals(expected);
-            },"Editor text mismatch");
-        } catch(AssertionError e) {
-            throw new AssertionError("Expected "+expected.length()+" characters, got "+observed[0].length());
+        long end=uptimeMillis()+5000;
+        do {
+            runOnMainSync(()->observed[0]=field.getText().toString());
+            if(observed[0].equals(expected))return;
+            sleep(15);
+        } while(uptimeMillis()<end);
+        throw new AssertionError("After tap "+touches+" expected "+expected.length()+
+                " characters, got "+observed[0].length());
+    }
+    private void backspace(EditText field,String before,int count) {
+        for(int j=0;j<count;j++) {
+            // Confirm each individual deletion in the editor across the IME process boundary.
+            // Do not send retries if a tap is lost. Check the entire remaining string.
+            tap("Delete");
+            checkText(field,before.substring(0,before.length()-j-1));
+            if(field==secret)report("Password fixture delete "+(j+1)+" confirmed");
+            sleep(85);
         }
     }
     private void type(String text,int delay) {
@@ -165,7 +175,7 @@ public final class Stress extends Instrumentation {
         capture("password");
         type("test",65);
         checkText(secret,"test");
-        for(int j=0;j<4;j++){tap("Delete");sleep(40);}
+        backspace(secret,"test",4);
         checkText(secret,"");
         focus(normal);
         waitFor(MIC);
@@ -183,16 +193,16 @@ public final class Stress extends Instrumentation {
         String sample="the quick brown fox jumps over the lazy dog";
         int initial=touches;
         for(int i=0;i<12;i++) {
-            type(sample,24);
+            type(sample,55);
             checkText(normal,message+" "+sample);
-            for(int j=0;j<sample.length();j++) {tap("Delete");sleep(24);}
+            backspace(normal,message+" "+sample,sample.length());
             checkText(normal,message+" ");
             report("Round "+(i+1)+" passed, "+(touches-initial)+" stress taps verified");
         }
         tap("?123"); waitFor("1");
         type("12345",60);checkText(normal,message+" 12345");
         tap("ABC");waitFor("?123");
-        for(int j=0;j<5;j++){tap("Delete");sleep(40);}
+        backspace(normal,message+" 12345",5);
         checkText(normal,message+" ");
         report("STRESS PASSED including symbol layout. Total taps "+touches);
     }
