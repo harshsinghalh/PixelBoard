@@ -20,6 +20,7 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
     private final SharedPreferences prefs;
     private boolean pending, disposed;
     private FrameLayout host;
+    private int nativeTop;
     private VoiceBar button;
     private OrbPanel panel;
     private Dictation session;
@@ -90,6 +91,9 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
     }
 
     void includeTouchArea(InputMethodService.Insets insets) {
+        if (insets==null) return;
+        int visible=insets.visibleTopInsets, content=insets.contentTopInsets;
+        nativeTop=visible>0 && content>0 ? Math.min(visible,content) : Math.max(visible,content);
         if (button!=null && button.attachedTo(host)) button.includeTouchArea(insets,panel);
     }
 
@@ -106,7 +110,7 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
             host=(FrameLayout)frame;
             if (button==null) button=new VoiceBar(ime,this::begin);
             button.language(GlassOptions.language(prefs));
-            if (!button.attach(host)) removeButton();
+            if (!button.attach(host,nativeTop,panel)) removeButton();
         } catch (RuntimeException | LinkageError e) {
             removeButton();
             android.util.Log.w("PixelBoard","Local microphone unavailable",e);
@@ -128,7 +132,7 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
                     this::close, () -> {
                         if (session!=null) { panel.finishing(); session.finish(); }
                     });
-            host.addView(panel,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP));
+            host.addView(panel,button.panelLayout());
             button.setVisibility(View.INVISIBLE);
             // Inspect one preceding character only for spacing, never send editor text to the model.
             CharSequence before=editor.getTextBeforeCursor(1,0);

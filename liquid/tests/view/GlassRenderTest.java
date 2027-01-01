@@ -47,9 +47,9 @@ public class GlassRenderTest {
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,300);
         lp.topMargin=6;
         frame.addView(input,lp);
-        a.setContentView(frame);
+        a.setContentView(frame,new FrameLayout.LayoutParams(-1,-2));
         SharedPreferences p=GboardPatchesSettings.preferences(a);
-        p.edit().clear().putString("pref_advanced_voice_backend","rambler").commit();
+        p.edit().clear().commit();
         GlassKeyboard.layout(input);
         shadowOf(android.os.Looper.getMainLooper()).idle();
         assertSame(original,microphone.getBackground());
@@ -78,10 +78,66 @@ public class GlassRenderTest {
             assertEquals(1,frame.getChildCount());
             assertEquals(6,lp.topMargin);
         }
-        assertEquals("rambler",p.getString("pref_advanced_voice_backend",""));
+        assertTrue(p.getAll().isEmpty());
         assertSame(original,microphone.getBackground());
         assertTrue(microphone.performClick());
         assertEquals(2,presses[0]);
+    }
+
+    @Test public void fullWindowKeepsTheBarAboveTheToolbarAndAwayFromTheEditor() {
+        controller=Robolectric.buildActivity(Activity.class).setup();
+        Activity a=controller.get();
+        FrameLayout frame=new FrameLayout(a);
+        View input=new View(a);
+        frame.addView(input,new FrameLayout.LayoutParams(-1,-1));
+        a.setContentView(frame);
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] xy=new int[2];
+        frame.getLocationInWindow(xy);
+        VoiceBar bar=new VoiceBar(a,()->{});
+        assertTrue(bar.attach(frame,xy[1]+205,null));
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(205,bar.getBottom());
+        assertEquals(0,input.getTop());
+        assertEquals(frame.getHeight(),input.getHeight());
+        View panel=new View(a);
+        frame.addView(panel,bar.panelLayout());
+        assertTrue(bar.attach(frame,xy[1]+180,panel));
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(180,bar.getBottom());
+        assertEquals(bar.getTop(),panel.getTop());
+        assertEquals(frame.getBottom()-frame.getTop(),panel.getBottom());
+        frame.removeView(panel);
+        bar.detach();
+        assertEquals(1,frame.getChildCount());
+        assertEquals(0,((FrameLayout.LayoutParams)input.getLayoutParams()).topMargin);
+    }
+
+    @Test public void offsetKeyKeepsItsInsetAndRestoresTheInnerFace() {
+        controller=Robolectric.buildActivity(Activity.class).setup();
+        Activity a=controller.get();
+        FrameLayout board=new FrameLayout(a);
+        SoftKeyView touch=new SoftKeyView(a);
+        TextView letter=new TextView(a);
+        letter.setText("A");
+        letter.setBackgroundColor(Color.WHITE);
+        Drawable before=letter.getBackground();
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(60,80);
+        lp.leftMargin=30;
+        touch.addView(letter,lp);
+        board.addView(touch,new FrameLayout.LayoutParams(90,80));
+        a.setContentView(board);
+        SharedPreferences p=GboardPatchesSettings.preferences(a);
+        p.edit().clear().putBoolean(GlassOptions.GLASS,true).commit();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        GlassKeyboard.layout(board);
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(letter.getBackground() instanceof GlassSurface.Key);
+        assertEquals(30,letter.getLeft());
+        assertEquals(90,touch.getWidth());
+        p.edit().putBoolean(GlassOptions.GLASS,false).commit();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertSame(before,letter.getBackground());
     }
 
     @Test public void keyGeometryAndListenerSurviveRefreshAndRestore() {

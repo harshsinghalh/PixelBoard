@@ -12,6 +12,8 @@ import java.util.Locale;
 final class VoiceBar extends TextView {
     private View keyboard;
     private int top;
+    private boolean reserved;
+    private View base;
     private final int height;
     private final int[] xy=new int[2];
     private final Paint wave=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -55,31 +57,85 @@ final class VoiceBar extends TextView {
     boolean attachedTo(FrameLayout frame) {
         return frame!=null && getParent()==frame && keyboard!=null && keyboard.getParent()==frame;
     }
-    boolean attach(FrameLayout frame) {
-        if(attachedTo(frame))return true;
-        detach();
-        if(frame==null || frame.getChildCount()!=1)return false;
-        View input=frame.getChildAt(0);
-        if(!(input.getLayoutParams() instanceof FrameLayout.LayoutParams))return false;
-        FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)input.getLayoutParams();
-        if(lp.topMargin<0 || input.getVisibility()!=VISIBLE)return false;
-        keyboard=input;
-        top=lp.topMargin;
-        lp.topMargin=top+height;
-        input.setLayoutParams(lp);
-        frame.addView(this,new FrameLayout.LayoutParams(-1,height,Gravity.TOP));
+    private View findBase(View v) {
+        Object tag=v.getTag();
+        if(tag instanceof String && (tag.equals(".keyboard-base-area")
+                || ((String)tag).startsWith(".keyboard-base-area."))) return v;
+        if(v instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++) {
+                View found=findBase(group.getChildAt(i));
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
+    boolean attach(FrameLayout frame) {return attach(frame,0,null);}
+    boolean attach(FrameLayout frame,int nativeTop,View panel) {
+        if(!attachedTo(frame)) {
+            detach();
+            if(frame==null || frame.getChildCount()!=1)return false;
+            View input=frame.getChildAt(0);
+            if(!(input.getLayoutParams() instanceof FrameLayout.LayoutParams))return false;
+            FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)input.getLayoutParams();
+            if(lp.topMargin<0 || input.getVisibility()!=VISIBLE)return false;
+            keyboard=input;
+            top=lp.topMargin;
+            base=findBase(input);
+        }
+        // PixelBoard uses a full-height transparent IME window. The upper part belongs
+        // to the editor. Anchor to the native insets and never shrink the keyboard.
+        frame.getLocationInWindow(xy);
+        int origin=xy[1]+frame.getPaddingTop();
+        int available=nativeTop-origin;
+        if(base!=null && base.isShown() && base.getHeight()>height) {
+            base.getLocationInWindow(xy);
+            int baseTop=xy[1]-origin;
+            if(baseTop>=height)available=available>=height?Math.min(available,baseTop):baseTop;
+        }
+        int offset=0;
+        if(!reserved && available>=height && available<frame.getHeight()) {
+            offset=available-height;
+        } else if(!reserved) {
+            // Compact WRAP_CONTENT input frames have no free space above their child.
+            if(frame.getHeight()>0 && frame.getRootView().getHeight()>0
+                    && frame.getHeight()>=frame.getRootView().getHeight()*.78f)return false;
+            FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)keyboard.getLayoutParams();
+            lp.topMargin=top+height;
+            keyboard.setLayoutParams(lp);
+            reserved=true;
+        }
+        if(getParent()==null) {
+            FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,height,Gravity.TOP);
+            params.topMargin=offset;
+            frame.addView(this,params);
+        } else position(this,offset);
+        if(panel!=null)position(panel,offset);
         return true;
+    }
+    private static void position(View view,int offset) {
+        FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)view.getLayoutParams();
+        if(lp!=null && lp.topMargin!=offset) {
+            lp.topMargin=offset;
+            view.setLayoutParams(lp);
+        }
+    }
+    FrameLayout.LayoutParams panelLayout() {
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1,Gravity.TOP);
+        lp.topMargin=((FrameLayout.LayoutParams)getLayoutParams()).topMargin;
+        return lp;
     }
     void detach() {
         if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
-        if(keyboard!=null && keyboard.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+        if(reserved && keyboard!=null && keyboard.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)keyboard.getLayoutParams();
             if(lp.topMargin==top+height) {
                 lp.topMargin=top;
                 keyboard.setLayoutParams(lp);
             }
         }
-        keyboard=null;
+        keyboard=null; base=null; reserved=false;
     }
     void includeTouchArea(InputMethodService.Insets insets,View panel) {
         View view=panel!=null?panel:this;

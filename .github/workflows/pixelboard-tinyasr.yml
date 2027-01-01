@@ -53,7 +53,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-      - name: Open PixelBoard and type on a disposable Android 13 emulator
+      - name: Test PixelBoard typing and optional controls on a disposable Android 14 emulator
         timeout-minutes: 12
         run: bash liquid/tests/device/emulator.sh
       - name: Save Android test screenshots and crash log

@@ -6,8 +6,9 @@ cd "$(dirname "$0")/../.."
 out="$PWD/build/device"
 mkdir -p "$out/result"
 bash tests/device/build.sh
-sdkmanager "emulator" "system-images;android-33;google_apis;x86_64" >"$out/sdk.log"
-echo no | avdmanager create avd --name keyboard-test --package "system-images;android-33;google_apis;x86_64" --device "pixel_2"
+image="system-images;android-${EMULATOR_API:-34};${EMULATOR_FLAVOR:-google_apis_playstore};x86_64"
+sdkmanager "emulator" "$image" >"$out/sdk.log"
+echo no | avdmanager create avd --name keyboard-test --package "$image" --device "pixel_2"
 export ANDROID_SERIAL=emulator-5554
 if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
 adb start-server
@@ -17,6 +18,8 @@ emulator_pid=$!
 cleanup() {
     if kill -0 "$emulator_pid" 2>/dev/null; then
         timeout 8 adb logcat -d -b crash -t 120 >"$out/result/crashes.txt" || true
+        timeout 8 adb logcat -d -v brief -s PixelBoard AndroidRuntime libc DEBUG |
+            tail -n 140 >"$out/result/keyboard-log.txt" || true
         timeout 12 adb exec-out screencap -p >"$out/result/final.png" || true
         timeout 5 adb emu kill || true
     fi
@@ -32,11 +35,24 @@ done
 adb shell getprop ro.product.cpu.abilist | grep x86_64
 adb shell input keyevent 82
 adb install "$out/Editor.apk"
-adb shell getprop ro.product.cpu.abilist | grep arm64-v8a
+adb shell getprop ro.product.cpu.abilist | tee "$out/result/abis.txt" | grep arm64-v8a
 adb install build/PixelBoard-1.4.3-TinyASR-arm64.apk
 package=com.akshaykadam.pixelboard
 ime=$package/com.android.inputmethod.latin.LatinIME
-adb shell ime list -a -s | grep -F "$ime"
+# Package registration on a cold Play image can lag behind a large streamed install.
+for i in {1..25}; do
+    adb shell ime list -a -s > "$out/result/imes.txt"
+    if grep -Fq "$ime" "$out/result/imes.txt"; then break;fi
+    sleep 1
+done
+cat "$out/result/imes.txt"
+if ! grep -Fq "$ime" "$out/result/imes.txt"; then
+    adb shell dumpsys package "$package" | grep -iE 'LatinIME|InputMethod|Activity|installed=' | head -45 || true
+    adb logcat -d | grep -E 'InputMethodManagerService|com.akshaykadam.pixelboard' | tail -32 || true
+    adb shell am start -W -n "$package/com.google.android.apps.inputmethod.latin.preference.SettingsActivity"
+    sleep 4
+    adb shell ime list -a -s | grep -F "$ime"
+fi
 adb shell ime enable "$ime"
 adb shell ime set "$ime"
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -71,4 +87,7 @@ sleep 4
 adb shell uiautomator dump /sdcard/settings.xml
 adb exec-out cat /sdcard/settings.xml >"$out/result/settings.xml"
 adb exec-out screencap -p >"$out/result/settings.png"
+if [[ "${CHECK_OFFLINE_VOICE:-true}" == true ]]; then
+    python3 tests/device/check_options.py
+fi
 if adb logcat -b crash -d | grep -F "$package";then exit 1;fi

@@ -146,15 +146,41 @@ public final class GlassKeyboard {
             try { return v.getResources().getResourceEntryName(v.getId()); }
             catch (android.content.res.Resources.NotFoundException ignored) { return ""; }
         }
+        private static final class Clear extends android.graphics.drawable.ColorDrawable {
+            Clear() {super(android.graphics.Color.TRANSPARENT);}
+        }
+        // Offset letters (A and L) and the action key have a wider touch target
+        // than their visible background. Put glass on the face inside that target.
+        private static View face(View v,int minWidth,int minHeight) {
+            if(v instanceof ViewGroup) {
+                ViewGroup group=(ViewGroup)v;
+                for(int i=0;i<group.getChildCount();i++) {
+                    View child=group.getChildAt(i);
+                    if(child.getVisibility()!=View.VISIBLE || child.getWidth()<minWidth
+                            || child.getHeight()<minHeight)continue;
+                    View nested=face(child,minWidth,minHeight);
+                    if(nested!=null)return nested;
+                }
+            }
+            return v.getBackground()==null || v.getBackground() instanceof Clear ? null : v;
+        }
         private void keycaps(View v,int x,int y) {
             if (v.getVisibility()==View.GONE || v.getWidth()==0 || v.getHeight()==0) return;
             if (v.getClass().getName().endsWith(".SoftKeyView")) {
                 String id=name(v);
                 boolean action="key_pos_ime_action".equals(id) || id.endsWith("_enter");
-                Drawable bg=v.getBackground();
+                View key=face(v,v.getWidth()/2,v.getHeight()/2);
+                if(key==null)key=v;
+                for(View child=key;child!=v;child=(View)child.getParent()) {
+                    x+=child.getLeft(); y+=child.getTop();
+                    View parent=(View)child.getParent();
+                    if(parent.getBackground()!=null && !(parent.getBackground() instanceof Clear))
+                        replace(parent,new Clear());
+                }
+                Drawable bg=key.getBackground();
                 if (!(bg instanceof GlassSurface.Key)
                         || !((GlassSurface.Key)bg).matches(surface,x,y,action))
-                    replace(v,new GlassSurface.Key(surface,x,y,action));
+                    replace(key,new GlassSurface.Key(surface,x,y,action));
                 styleContent(v);
                 return;
             }
@@ -186,7 +212,7 @@ public final class GlassKeyboard {
         private void replace(View v, Drawable next) {
             Drawable before=v.getBackground();
             Original o=originals.computeIfAbsent(v,k->new Original());
-            if (!(before instanceof GlassSurface.Key || before instanceof GlassSurface.Deck))
+            if (!(before instanceof GlassSurface.Key || before instanceof GlassSurface.Deck || before instanceof Clear))
                 o.background=before;
             setPreservingPadding(v,next);
         }
@@ -200,7 +226,7 @@ public final class GlassKeyboard {
             for (Map.Entry<View,Original> entry:originals.entrySet()) {
                 View v=entry.getKey(); Original o=entry.getValue();
                 if (v==null) continue;
-                if (v.getBackground() instanceof GlassSurface.Key || v.getBackground() instanceof GlassSurface.Deck)
+                if (v.getBackground() instanceof GlassSurface.Key || v.getBackground() instanceof GlassSurface.Deck || v.getBackground() instanceof Clear)
                     setPreservingPadding(v,o.background);
                 if (o.applied==null) continue;
                 if (v instanceof TextView && ((TextView)v).getTextColors()==o.applied && o.colors!=null)
