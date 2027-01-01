@@ -1,4 +1,4 @@
-> **Liquid Glass development branch** · [Setup, offline dictation and build instructions](liquid/README.md) · [Test results](liquid/TEST_RESULTS.md)
+> **Liquid Glass development branch** · [Setup, offline dictation and build instructions](liquid/README.md) · [Test results](liquid/TEST_RESULTS.md) · [Tested APK and full build notes](docs/liquid-build.md)
 >
 > The download buttons below belong to upstream PixelBoard 1.4.3. Use `bash liquid/build.sh` to build the separate PixelBoard Liquid Preview keyboard with TinyASR and Cosmos Orb. The full 1.4.3 host rejects development signatures.
 

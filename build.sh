@@ -138,12 +138,17 @@ PIXELBOARD_RELEASE_CHECK
 fi
 
 REBUILD_PATCH=false
+INCLUDE_LIQUID=false
 INPUT_APK="input/gboard.apk"
 if [[ -f "input/gboard-18.6.10-merged.apk" ]]; then
     INPUT_APK="input/gboard-18.6.10-merged.apk"
 fi
 for arg in "$@"; do
     case "$arg" in
+        --liquid)
+            REBUILD_PATCH=true
+            INCLUDE_LIQUID=true
+            ;;
         -r|--rebuild|--compile|-c)
             REBUILD_PATCH=true
             ;;
@@ -151,6 +156,7 @@ for arg in "$@"; do
             echo "Usage: ./build.sh [options] [input.apk|input.apkm]"
             echo "Options:"
             echo "  -r, --rebuild    Recompile patch bundle from pixelboard-patches/ using Gradle"
+            echo "  --liquid         Rebuild from source and include offline dictation assets for ARM64"
             echo "  -h, --help       Show this help message"
             echo "  --verify-release APK MPP REPORT    Check the exact release artifacts, test evidence, and GitHub bugs"
             echo ""
@@ -344,10 +350,16 @@ if missing or result["failedPatches"] or not all(step["success"] for step in res
     )
 PY
 
+RESOURCE_OPTIONS=()
+if [[ "$INCLUDE_LIQUID" == true ]]; then
+    python3 liquid/fetch.py
+    bash liquid/native/link.sh "$SCRIPT_DIR/liquid/build/deps/engine" "$BUILD_STAGE/arm64-v8a" arm64-v8a
+    RESOURCE_OPTIONS+=(--liquid-arm64 "$BUILD_STAGE/arm64-v8a/libpixelboard_asr.so")
+fi
 PIXELBOARD_KEYSTORE_ALIAS="$KEYSTORE_ALIAS" \
 PIXELBOARD_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
 PIXELBOARD_KEY_PASSWORD="$KEY_PASSWORD" \
-python3 tools/sanitize_apk_resources.py "$BUILD_STAGE/PixelBoard.apk" "$INPUT_APK" "$KEYSTORE_PATH"
+python3 tools/sanitize_apk_resources.py "$BUILD_STAGE/PixelBoard.apk" "$INPUT_APK" "$KEYSTORE_PATH" "${RESOURCE_OPTIONS[@]}"
 mv "$BUILD_STAGE/PixelBoard.apk" output/PixelBoard.apk
 mv "$BUILD_STAGE/patching-result.json" output/patching-result.json
 

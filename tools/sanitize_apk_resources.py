@@ -100,7 +100,7 @@ def resolve_target_resource_paths(input_apk, aapt2_path):
         print(f"⚠️ Warning: Could not resolve dynamic resource paths: {e}")
         return set()
 
-def sanitize_apk(target_apk, input_apk, keystore_path):
+def sanitize_apk(target_apk, input_apk, keystore_path, liquid_arm64=None):
     if not os.path.isfile(target_apk):
         print(f"Target APK does not exist: {target_apk}")
         sys.exit(1)
@@ -144,13 +144,16 @@ def sanitize_apk(target_apk, input_apk, keystore_path):
 
     with tempfile.TemporaryDirectory(prefix='.pixelboard-apk-', dir=os.path.dirname(os.path.abspath(target_apk))) as workdir:
         source_apk = target_apk
-        if entries_to_restore:
+        if entries_to_restore or liquid_arm64:
             print(f"🔧 Restoring {len(entries_to_restore)} pristine stock XML resource(s) from input APK...")
             source_apk = os.path.join(workdir, 'restored.apk')
             with zipfile.ZipFile(target_apk, 'r') as original, zipfile.ZipFile(source_apk, 'w') as restored:
                 for entry in original.infolist():
                     data = entries_to_restore.get(entry.filename)
                     restored.writestr(entry, original.read(entry) if data is None else data)
+                if liquid_arm64:
+                    from liquid_payload import add_arm64_payload
+                    add_arm64_payload(restored, liquid_arm64)
 
         aligned_apk = os.path.join(workdir, 'aligned.apk')
         signed_apk = os.path.join(workdir, 'signed.apk')
@@ -226,7 +229,10 @@ def run_apk_tool(command, description):
         raise SystemExit(f"{description} failed: {details}")
 
 if __name__ == '__main__':
-    if len(sys.argv) < 4:
-        print("Usage: python3 sanitize_apk_resources.py <target_apk> <input_apk> <keystore_path>")
-        sys.exit(1)
-    sanitize_apk(sys.argv[1], sys.argv[2], sys.argv[3])
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target_apk")
+    parser.add_argument("input_apk")
+    parser.add_argument("keystore_path")
+    parser.add_argument("--liquid-arm64")
+    sanitize_apk(**vars(parser.parse_args()))
