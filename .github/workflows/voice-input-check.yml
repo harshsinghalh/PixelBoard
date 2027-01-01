@@ -1,0 +1,58 @@
+name: Test preview with a synthetic microphone on Android 14
+on:
+  push:
+    branches: [feature/pixelboard-native-tinyasr]
+    paths: ['.github/workflows/voice-input-check.yml', '.github/scripts/verify_audio.py']
+permissions:
+  contents: read
+jobs:
+  speech:
+    if: github.repository == 'harshsinghalh/PixelBoard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Download and authenticate the exact public release
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          mkdir -p liquid/build
+          cd liquid/build
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 200 'https://github.com/harshsinghalh/PixelBoard/releases/download/pixelboard-1.4.3-tinyasr-preview1/PixelBoard-1.4.3-TinyASR-arm64.apk' -o 'PixelBoard-1.4.3-TinyASR-arm64.apk'
+          echo '456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a  PixelBoard-1.4.3-TinyASR-arm64.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify 'PixelBoard-1.4.3-TinyASR-arm64.apk'
+      - name: Route a synthetic phrase to a virtual input on this disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y pulseaudio pulseaudio-utils ffmpeg
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=emulator_output
+          pactl load-module module-null-sink sink_name=speech rate=48000 channels=2
+          pactl set-default-sink emulator_output
+          pactl set-default-source speech.monitor
+          test "$(pactl get-default-source)" = speech.monitor
+          ffmpeg -loglevel error -f lavfi -i "flite=text='The quick brown fox jumps over the lazy dog. I am testing the new keyboard on my phone.':voice=slt" -ar 48000 -ac 2 liquid/build/speech.wav
+      - name: Exercise the published APK using only the generated sound
+        env:
+          PULSE_SOURCE: speech.monitor
+          PULSE_SINK: emulator_output
+        run: |
+          cd liquid/tests/device
+          sed -e 's/-no-audio //g' -e 's/python3 tests\/device\/check_options.py/python3 tests\/device\/audio_probe.py/' emulator.sh > virtual.sh
+          sed '/^settings()$/,$d' check_options.py > audio_probe.py
+          cat ../../../.github/scripts/verify_audio.py >> audio_probe.py
+          bash virtual.sh
+      - name: Collect test images and diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBoard-microphone
+          path: liquid/build/device/result/
+          if-no-files-found: ignore
+          retention-days: 7
