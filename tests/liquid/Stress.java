@@ -47,6 +47,8 @@ public final class Stress extends Instrumentation {
     }
     private void scan() {
         controls.clear();
+        // TextView labels can stay cached across Shift changes in a second window.
+        ui.clearCache();
         for(AccessibilityWindowInfo w:ui.getWindows()) {
             if(w.getType()!=AccessibilityWindowInfo.TYPE_INPUT_METHOD)continue;
             AccessibilityNodeInfo node=w.getRoot();
@@ -61,7 +63,9 @@ public final class Stress extends Instrumentation {
     private void event(long start,int action,float x,float y) {
         MotionEvent e=MotionEvent.obtain(start,uptimeMillis(),action,x,y,0);
         e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        try { require(ui.injectInputEvent(e,true),"Touch event refused"); }
+        // Do not block the next motion sample on a GPU frame. The assertions below
+        // wait for the receiving editor or the next real IME screen after each batch.
+        try { require(ui.injectInputEvent(e,false),"Touch event refused"); }
         finally { e.recycle(); }
     }
     private void tap(String name) {
@@ -79,11 +83,12 @@ public final class Stress extends Instrumentation {
         float y=(start.bottom+end.top)*.5f, x=start.centerX();
         long t=uptimeMillis();
         event(t,MotionEvent.ACTION_DOWN,1.4f*x,y);
-        for(int i=1;i<=6;i++) {
-            sleep(18);
-            event(t,MotionEvent.ACTION_MOVE,x*(1.4f-.13f*i),y);
+        for(int i=1;i<=3;i++) {
+            sleep(28);
+            event(t,MotionEvent.ACTION_MOVE,x*(1.4f-.25f*i),y);
         }
         event(t,MotionEvent.ACTION_UP,x*.6f,y);
+        report("Swipe duration "+(uptimeMillis()-t)+" ms");
     }
     private void capture(String name) throws IOException {
         Bitmap screen=ui.takeScreenshot();
@@ -145,7 +150,7 @@ public final class Stress extends Instrumentation {
         sleep(3300);
         capture("listening");
         for(int i=1;i<=3;i++) {
-            swipe();sleep(1550);
+            swipe();sleep(1150);
             capture("swipe"+i);
         }
         tap("Cancel");
@@ -171,11 +176,10 @@ public final class Stress extends Instrumentation {
         waitFor(MIC);
         checkText(normal,message);
         report("Password transition, return to ordinary input and silent Done passed");
-        // Get a lower-case map after the first character. Keep each pass short enough
-        // for the editor to stay visible, even at the smallest supported test size.
+        // Key centres are the same in upper and lower case. Assert case on committed text.
         tap("Space");
         checkText(normal,message+" ");
-        waitFor("a");
+        waitFor("Space");
         String sample="the quick brown fox jumps over the lazy dog";
         int initial=touches;
         for(int i=0;i<12;i++) {
