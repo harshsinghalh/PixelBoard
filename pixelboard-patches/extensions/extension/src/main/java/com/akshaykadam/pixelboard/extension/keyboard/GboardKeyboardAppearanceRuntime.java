@@ -59,9 +59,11 @@ public final class GboardKeyboardAppearanceRuntime {
 
     public static void onKeyboardLayout(View keyboard) {
         scheduleBackdrop(keyboard, null);
+        com.akshaykadam.pixelboard.extension.glass.GlassKeyboard.layout(keyboard);
     }
 
     public static void adjustKeyboardInsets(InputMethodService service, InputMethodService.Insets insets) {
+        com.akshaykadam.pixelboard.extension.glass.GlassKeyboard.bind(service);
         if (!service.isInputViewShown() || service.isFullscreenMode()) {
             return;
         }

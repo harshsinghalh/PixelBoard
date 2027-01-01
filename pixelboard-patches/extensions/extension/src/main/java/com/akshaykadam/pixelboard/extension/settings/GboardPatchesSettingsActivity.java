@@ -3225,6 +3225,9 @@ public final class GboardPatchesSettingsActivity extends Activity
         List<GboardPatchesSettingsContract.Row> uiRows =
                 new ArrayList<GboardPatchesSettingsContract.Row>();
 
+        com.akshaykadam.pixelboard.extension.glass.GlassSettings.add(
+                this, patchesPrefs, uiRows, ramblerRows);
+
         uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
                 GboardSettingsText.get(context, R.string.gboard_patches_expressive_look_title),
                 GboardSettingsText.get(context, R.string.gboard_patches_expressive_look_summary),
