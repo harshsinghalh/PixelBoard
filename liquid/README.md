@@ -21,7 +21,7 @@ The speech engine and the two language packs ship inside the APK. Each model is 
 
 ## Compatibility and signing
 
-Use a 64-bit ARM Android 10 or newer device. This fork uses the normal PixelBoard development signing process. It cannot update an installation signed with a different key. Back up your own settings before making changes to an existing installation. The upstream automatic updater is reserved for official signatures. A fresh CI build uses an ephemeral signing key, so retain a private local signing identity for consistent updates.
+TinyASR requires 64-bit ARM Android 10 or newer. Android 14 is the primary test target. Android 11 and 13 x86 emulators with ARM translation had native decoder crashes. Review the [compatibility checks](../docs/tinyasr-validation.md) before installing. This fork uses the normal PixelBoard development signing process. It cannot update an installation signed with a different key. Back up your own settings before making changes to an existing installation. The upstream automatic updater is reserved for official signatures. A fresh CI build uses an ephemeral signing key, so retain a private local signing identity for consistent updates.
 
 ## Build and verify
 

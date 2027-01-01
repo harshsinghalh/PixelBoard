@@ -1,0 +1,60 @@
+name: Publish verified PixelBoard preview
+on:
+  push:
+    branches: [feature/pixelboard-native-tinyasr]
+    paths: ['.github/workflows/publish-tinyasr-preview.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'harshsinghalh/PixelBoard' && github.event.before == '60d1456c5034133c6e85349d16d1e79d641b1908'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      APK: PixelBoard-1.4.3-TinyASR-arm64.apk
+      TAG: pixelboard-1.4.3-tinyasr-preview1
+      EXPECTED: 456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a
+      SOURCE: 21853cfb8a82a0a7036f19616dbd61ffa769ae37
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53123807372
+          name: PixelBoard-TinyASR-arm64
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify the exact signed build
+        run: |
+          cd candidate
+          echo "$EXPECTED  $APK" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Publish the requested APK and checksum on this fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: harshsinghalh/PixelBoard
+        run: |
+          cd candidate
+          cat >../notes.md <<'NOTES'
+          This preview extends the original PixelBoard 1.4.3 keyboard. The launcher, layouts, microphone, Rambler and AI Writing Tools remain in the app. The new controls start off.
+
+          - For offline dictation, open **PixelBoard Settings → Advanced settings → Rambler & Voice → TinyASR offline dictation**. Allow the microphone and choose a language. Tap the TinyASR strip above a normal text field's keyboard. Both model packs are bundled.
+          - To keep using Rambler, use the regular microphone. The original connected features still use their original services.
+          - Enable **Cosmos Orb** separately for voice-reactive white highlights, horizontal swipes and automatic 30-second scene changes.
+          - Enable **UI & Keyboard → Liquid Glass** separately for Graphite, Sky or Aurora. Switch it off to return to your theme.
+
+          Use a 64-bit ARM Android phone. This is a development-signed preview with PixelBoard's original app ID. Android cannot install it over a copy signed with another key. Preserve your settings before making changes to a working installation. Official automatic updates are unavailable with this signing identity.
+
+          The added recognizer runs locally. Accuracy varies by voice and language. Check important text before sending. This build has not been tested with a physical phone microphone or a live Google Rambler account.
+
+          In emulator testing, Android 14 registered PixelBoard and committed 20 letters from 20 taps. The Android 11 and 13 x86 images with ARM translation had native decoder crashes before enabling TinyASR. The same issue occurred in the Android 11 control using the original 1.4.3 release. Do not rely on this preview as your only keyboard. [Compatibility and tests](https://github.com/harshsinghalh/PixelBoard/blob/feature/pixelboard-native-tinyasr/docs/tinyasr-validation.md).
+          NOTES
+          gh release create "$TAG" "$APK" "$APK.sha256" --target "$SOURCE" --prerelease --latest=false --title "PixelBoard 1.4.3 with optional TinyASR · ARM64 preview" --notes-file ../notes.md
+      - name: Verify the public APK download without authentication
+        run: |
+          url="https://github.com/harshsinghalh/PixelBoard/releases/download/$TAG/$APK"
+          curl --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors --max-time 240 -fsSL "$url" -o public.apk
+          echo "$EXPECTED  public.apk" | sha256sum -c -
+          cmp public.apk "candidate/$APK"
+          echo "Verified public download $url"

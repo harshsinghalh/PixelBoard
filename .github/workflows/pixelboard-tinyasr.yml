@@ -7,10 +7,8 @@ on:
       - "tools/*.py"
       - "build.sh"
       - 'liquid/**'
-      - '!liquid/tests/device/**'
       - '!liquid/README.md'
       - 'pixelboard-patches/extensions/extension/src/main/java/**'
-
 
 permissions:
   contents: read

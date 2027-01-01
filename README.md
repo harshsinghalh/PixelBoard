@@ -1,3 +1,7 @@
+> **PixelBoard 1.4.3 with optional offline voice typing**
+> [Download the ARM64 preview APK](https://github.com/harshsinghalh/PixelBoard/releases/download/pixelboard-1.4.3-tinyasr-preview1/PixelBoard-1.4.3-TinyASR-arm64.apk) · [Setup and building](liquid/README.md) · [Test results and compatibility](docs/tinyasr-validation.md)
+> TinyASR, Cosmos Orb and Liquid Glass are off by default. The download buttons in the original README below lead to the upstream release.
+
 <div align="center">
 
 # PixelBoard
