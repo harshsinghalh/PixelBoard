@@ -10,9 +10,18 @@ def adb(*args):
 assert os.environ.get('GITHUB_ACTIONS') == 'true'
 assert os.environ.get('ANDROID_SERIAL') == 'emulator-5554'
 assert adb('shell','getprop','ro.kernel.qemu').strip()==b'1'
+pkg='com.akshaykadam.pixelboard'
+def diagnostics():
+    sp.run(['adb','shell','dumpsys','activity','exit-info',pkg],timeout=10,check=False)
+    events=adb('logcat','-d','-b','events','-v','brief','-t','1000').decode(errors='replace')
+    print('\n'.join([line for line in events.splitlines() if pkg in line][-24:]),flush=True)
+
 for attempt in range(3):
     if attempt:
+        diagnostics()
         adb('shell','am','force-stop','org.pixelboard.probe')
+        adb('shell','am','start','-W','-n',pkg+'/com.google.android.apps.inputmethod.latin.preference.SettingsActivity')
+        time.sleep(5)
         adb('shell','am','start','-W','-n','org.pixelboard.probe/.Editor')
         time.sleep(3)
     deadline=time.monotonic()+35
@@ -34,4 +43,5 @@ for attempt in range(3):
         else:
             ready=0
         time.sleep(.75)
+diagnostics()
 raise AssertionError('Keyboard still blank after reopening test editor')
