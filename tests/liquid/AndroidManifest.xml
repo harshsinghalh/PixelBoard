@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.pixelboard.probe">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+    <application android:label="Keyboard test" android:debuggable="true" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".Editor" android:exported="true"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>
+    </application>
+    <instrumentation android:name=".Stress" android:targetPackage="org.pixelboard.probe"/>
+</manifest>

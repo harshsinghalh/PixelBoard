@@ -1,0 +1,57 @@
+name: Android 13 keyboard stress test
+on:
+  push:
+    branches: [feature/tinyasr-cosmos-orb]
+    paths: ['tests/liquid/**', '.github/workflows/liquid-replay.yml']
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful PixelBoard Liquid build run ID (defaults to latest on this branch)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stress:
+    if: github.repository == 'harshsinghalh/PixelBoard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Get the previously tested keyboard without rebuilding or re-signing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          if [[ -z "$BUILD_RUN" ]]; then
+            BUILD_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=$GITHUB_REF_NAME&status=success&per_page=50" \
+              --jq '[.workflow_runs[] | select(.path==".github/workflows/liquid.yml")][0].id')
+          fi
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          echo "Keyboard build $BUILD_RUN"
+          gh run download "$BUILD_RUN" -n PixelBoard-Liquid-Preview -D download
+          cd download
+          sed 's|  build/|  |' PixelBoard-Liquid-*.apk.sha256 | sha256sum -c -
+          sha256sum PixelBoard-Liquid-*.apk
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Run typing, deletion, password and Orb tests on the installed APK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose download/PixelBoard-Liquid-*.apk
+          bash tests/liquid/replay.sh
+      - name: Save emulator evidence and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-13-stress
+          path: liquid/build/replay/result/
+          retention-days: 7
+          if-no-files-found: ignore
