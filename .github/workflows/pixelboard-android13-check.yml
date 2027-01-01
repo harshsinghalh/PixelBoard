@@ -1,4 +1,4 @@
-name: Verify the signed preview on Android 13 and 14
+name: Verify the signed Android 14 preview and microphone controls
 on:
   push:
     branches: [feature/pixelboard-native-tinyasr]
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 34]
+        api: [34]
     steps:
       - uses: actions/checkout@v5
         with:

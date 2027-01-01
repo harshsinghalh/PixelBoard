@@ -91,9 +91,12 @@ adb exec-out cat /sdcard/editor.xml >"$out/result/editor.xml"
 python3 - "$out/result/editor.xml" <<'PY'
 import sys,xml.etree.ElementTree as ET
 editors=[e for e in ET.parse(sys.argv[1]).iter('node') if e.get('class')=='android.widget.EditText']
-assert editors and editors[0].get('focused')=='true'
-assert editors[0].get('text') not in ('',None,'Type or dictate a message'), 'No tap committed to the editor'
-print("Characters received from 20 taps:",len(editors[0].get('text')))
+# The stock emoji introduction can take accessibility focus after typing.
+# Measure the result in the test editor and require all 20 key presses.
+assert editors and editors[0].get('package')=='org.pixelboard.probe'
+typed=editors[0].get('text','')
+print("Characters received from 20 taps:",len(typed))
+assert len(typed)==20 and typed.isalpha(), 'Not all taps reached the editor'
 PY
 adb exec-out screencap -p >"$out/result/typing.png"
 adb shell am start -W -n "$package/com.google.android.apps.inputmethod.latin.preference.SettingsActivity"
