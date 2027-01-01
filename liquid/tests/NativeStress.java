@@ -5,6 +5,26 @@ import java.nio.file.*;
 import java.util.Locale;
 
 public class NativeStress {
+    private static final String[] EXPECTED =
+            "the quick brown fox jumps over the lazy dog i am testing the new keyboard on my phone".split(" ");
+
+    // Score the entire phrase. Different Flite builds and CPU paths can change individual words.
+    static int wordErrors(String result) {
+        String normalized=result.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+"," ").trim();
+        String[] received=normalized.isEmpty()?new String[0]:normalized.split(" ");
+        int[] prev=new int[received.length+1], next=new int[received.length+1];
+        for(int j=0;j<=received.length;j++) prev[j]=j;
+        for(int i=1;i<=EXPECTED.length;i++) {
+            next[0]=i;
+            for(int j=1;j<=received.length;j++) {
+                int sub=EXPECTED[i-1].equals(received[j-1])?0:1;
+                next[j]=Math.min(prev[j-1]+sub,1+Math.min(prev[j],next[j-1]));
+            }
+            int[] tmp=prev; prev=next; next=tmp;
+        }
+        return prev[received.length];
+    }
+
     public static void main(String[] args) throws Exception {
         // args: directory with uncompressed en.tzf hi.tzf vad.onnx, 16 kHz s16le speech, cycles
         String dir = args[0] + "/";
@@ -12,6 +32,10 @@ public class NativeStress {
         int cycles = Integer.parseInt(args[2]);
         long start = System.nanoTime();
         int success = 0;
+        int totalErrors = 0;
+        if(wordErrors(String.join(" ",EXPECTED))!=0 || wordErrors("keyboard")!=EXPECTED.length-1 ||
+                wordErrors("")!=EXPECTED.length || wordErrors("hello "+String.join(" ",EXPECTED))!=1)
+            throw new AssertionError("Phrase scoring failed");
         for (int i = 0; i < cycles; i++) {
             try (TinyEngine engine = new TinyEngine(dir+"en.tzf", dir+"vad.onnx", "en")) {
                 Transcript stream = new Transcript(false);
@@ -35,7 +59,9 @@ public class NativeStress {
                 String last = engine.finish();
                 if (last != null) result.append(stream.accept(last));
                 if (i == 0) System.out.println("First result: "+result+" / partials "+partials);
-                if (partials == 0 || !result.toString().toLowerCase(Locale.ROOT).contains("keyboard"))
+                int errors=wordErrors(result.toString());
+                totalErrors+=errors;
+                if (partials == 0 || errors > 2)
                     throw new AssertionError("Unexpected recognition at "+i+": "+result);
                 try { engine.finish(); throw new AssertionError("Duplicate finish"); }
                 catch (IllegalStateException expected) {}
@@ -43,6 +69,7 @@ public class NativeStress {
                 if (success % 25 == 0) System.out.println("Passed "+success+" cycles");
             }
         }
+        System.out.println("Word edits across repeated synthetic phrase: "+totalErrors+" of "+(cycles*EXPECTED.length));
         for (String code : "en es it pt hi mr ur".split(" ")) {
             String file = "hi mr ur".contains(code) ? "hi.tzf" : "en.tzf";
             try (TinyEngine engine = new TinyEngine(dir+file,dir+"vad.onnx",code)) {
