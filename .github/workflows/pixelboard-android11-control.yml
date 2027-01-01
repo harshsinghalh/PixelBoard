@@ -1,0 +1,45 @@
+name: Compare unmodified PixelBoard 1.4.3 on Android 11
+on:
+  push:
+    branches: [feature/pixelboard-native-tinyasr]
+    paths: ['.github/workflows/pixelboard-android11-control.yml']
+permissions:
+  contents: read
+jobs:
+  upstream:
+    if: github.repository == 'harshsinghalh/PixelBoard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Check original release signature and SHA-256
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          mkdir -p liquid/build
+          apk=liquid/build/PixelBoard-1.4.3.apk
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 180 -o "$apk" 'https://github.com/Akshayykadam/PixelBoard/releases/download/1.4.3/PixelBoard-1.4.3.apk'
+          echo "65ba1107a22d0c12c7084404e61ed8f44e44c250a921b42b562c138448715faf  $apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+      - name: Use the same disposable Android 11 profile and touch test
+        env:
+          EMULATOR_API: '30'
+          EMULATOR_FLAVOR: google_apis
+          CHECK_OFFLINE_VOICE: false
+        run: |
+          sed 's/PixelBoard-1.4.3-TinyASR-arm64.apk/PixelBoard-1.4.3.apk/' liquid/tests/device/emulator.sh >liquid/tests/device/original.sh
+          bash liquid/tests/device/original.sh
+      - name: Collect control observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Original-Android-11
+          path: liquid/build/device/result/
+          if-no-files-found: ignore
+          retention-days: 7
