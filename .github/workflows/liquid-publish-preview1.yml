@@ -1,0 +1,58 @@
+name: Publish the tested Liquid preview 1
+on:
+  push:
+    branches: [feature/tinyasr-cosmos-orb]
+    paths: ['.github/workflows/liquid-publish-preview1.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'harshsinghalh/PixelBoard' && github.event.before == '6d89b5692386f6c361e782cc2d8de743f3024034'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: harshsinghalh/PixelBoard
+      APK: PixelBoard-Liquid-1.4.3-preview1.apk
+      TAG: liquid-1.4.3-preview1
+      HASH: 33815d91e194f4cd6fad499cad55801fd63c5e01dc9f36bbc8e3fc45794610f3
+    steps:
+      - name: Verify the exact signed APK tested on Android 11 and 13
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 53088819952 --name PixelBoard-Liquid-Preview --dir build
+          cd build
+          test -f "$APK"
+          test "$(stat -c %s "$APK")" = 68650413
+          echo "$HASH  $APK" > "$APK.sha256"
+          sha256sum -c "$APK.sha256"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --verbose "$APK"
+      - name: Publish an independent keyboard prerelease without replacing other releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd build
+          cat > notes.md <<'NOTES'
+          **PixelBoard Liquid** is a standalone preview keyboard for Android 10 and later on ARM64 and x86-64. It can be installed alongside PixelBoard. It includes English QWERTY, Liquid Glass, the interactive Cosmos Orb and seven offline TinyASR dictation languages.
+
+          Install the APK below and open PixelBoard Liquid to enable and select the keyboard. Microphone access is optional for dictation. This development build uses a separate signing key.
+
+          **Preview limitations** include missed rapid backspaces in emulator testing, slow rendering on the software emulator and variable speech quality, especially for Hindi and Marathi. Physical phone testing remains outstanding.
+
+          [APK source](https://github.com/harshsinghalh/PixelBoard/tree/12e8ccb150a3dced3be714810ec0ea74bf1c2ecd) · [Setup](https://github.com/harshsinghalh/PixelBoard/blob/12e8ccb150a3dced3be714810ec0ea74bf1c2ecd/liquid/README.md) · [Test results](https://github.com/harshsinghalh/PixelBoard/blob/6d89b5692386f6c361e782cc2d8de743f3024034/docs/liquid-build.md)
+          NOTES
+          gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "PixelBoard Liquid 1.4.3 Preview 1" --notes-file notes.md
+      - name: Download the public APK anonymously and compare every byte
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GH_REPO/releases/download/$TAG/$APK"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 6 --retry-all-errors --max-time 120 -o public.apk "$url"
+          echo "$HASH  public.apk" | sha256sum -c -
+          cmp build/"$APK" public.apk
+          echo "Verified public download $url"
