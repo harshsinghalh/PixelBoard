@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   publish:
-    if: github.repository == 'harshsinghalh/PixelBoard' && github.event.before == '60d1456c5034133c6e85349d16d1e79d641b1908'
+    if: github.repository == 'harshsinghalh/PixelBoard' && github.event.before == '6bfd9c313c4c657c6ed753e543bc54c054065d05'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -16,7 +16,6 @@ jobs:
       APK: PixelBoard-1.4.3-TinyASR-arm64.apk
       TAG: pixelboard-1.4.3-tinyasr-preview1
       EXPECTED: 456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a
-      SOURCE: 21853cfb8a82a0a7036f19616dbd61ffa769ae37
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -48,9 +47,11 @@ jobs:
 
           The added recognizer runs locally. Accuracy varies by voice and language. Check important text before sending. This build has not been tested with a physical phone microphone or a live Google Rambler account.
 
-          In emulator testing, Android 14 registered PixelBoard and committed 20 letters from 20 taps. The Android 11 and 13 x86 images with ARM translation had native decoder crashes before enabling TinyASR. The same issue occurred in the Android 11 control using the original 1.4.3 release. Do not rely on this preview as your only keyboard. [Compatibility and tests](https://github.com/harshsinghalh/PixelBoard/blob/feature/pixelboard-native-tinyasr/docs/tinyasr-validation.md).
+          The signed preview installed on Android 14, entered 20 letters from 20 taps, and opened the local speech panel. The emulator did not complete a live microphone session. The bundled ARM64 recognizer was tested separately with prerecorded audio. Android 11 and 13 emulators with ARM translation had native decoder crashes before enabling TinyASR. The same problem occurred on the Android 11 control with the original release. Keep another keyboard available.
+
+          [APK build source](https://github.com/harshsinghalh/PixelBoard/commit/21853cfb8a82a0a7036f19616dbd61ffa769ae37) · [Test results and limitations](https://github.com/harshsinghalh/PixelBoard/blob/feature/pixelboard-native-tinyasr/docs/tinyasr-validation.md)
           NOTES
-          gh release create "$TAG" "$APK" "$APK.sha256" --target "$SOURCE" --prerelease --latest=false --title "PixelBoard 1.4.3 with optional TinyASR · ARM64 preview" --notes-file ../notes.md
+          gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --prerelease --latest=false --title "PixelBoard 1.4.3 with optional TinyASR · ARM64 preview" --notes-file ../notes.md
       - name: Verify the public APK download without authentication
         run: |
           url="https://github.com/harshsinghalh/PixelBoard/releases/download/$TAG/$APK"
