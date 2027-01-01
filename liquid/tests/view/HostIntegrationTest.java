@@ -47,10 +47,10 @@ public class HostIntegrationTest {
         @Override public boolean isInputViewShown() {return true;}
     }
     private static void waitFor(BooleanSupplier f) throws Exception {
-        long end=System.nanoTime()+30_000_000_000L;
+        int attempts=2500;
         while(!f.getAsBoolean()) {
             shadowOf(Looper.getMainLooper()).idle();
-            if(System.nanoTime()>end) fail("Timeout during voice integration");
+            if(--attempts<=0) fail("Timeout during voice integration");
             Thread.sleep(12);
         }
     }

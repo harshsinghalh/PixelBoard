@@ -13,10 +13,41 @@ on:
 permissions:
   contents: read
 jobs:
-  keyboard:
+  build:
     if: github.repository == 'harshsinghalh/PixelBoard'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Prepare SDK and Rust target
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          rustup toolchain install 1.89.0 --profile minimal --target aarch64-linux-android
+          rustup override set 1.89.0
+      - name: Build and verify local development APK
+        run: bash liquid/build.sh
+      - name: Save the signed full keyboard and its checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBoard-TinyASR-arm64
+          path: |
+            liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk
+            liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  host-tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,38 +60,58 @@ jobs:
         with:
           node-version: '24'
       - uses: android-actions/setup-android@v4
-      - name: Prepare SDK and Rust target
+      - uses: actions/download-artifact@v4
+        with:
+          name: PixelBoard-TinyASR-arm64
+          path: liquid/build
+      - name: Prepare desktop inference and Android API tests
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
-          rustup toolchain install 1.89.0 --profile minimal --target aarch64-linux-android
+          (cd liquid/build && sha256sum -c *.apk.sha256)
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          rustup toolchain install 1.89.0 --profile minimal
           rustup override set 1.89.0
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
-      - name: Build and verify local development APK
-        run: bash liquid/build.sh
-      - name: Test the voice engine, meter, transcript and Orb gestures
+          python3 liquid/fetch.py
+          bash liquid/compile.sh
+      - name: Test recognition, meter, transcript and gestures
         run: bash liquid/tests/run.sh 10
-      - name: Test key graphics and the recording lifecycle
+      - name: Test key graphics, editor and recording lifecycle
+        timeout-minutes: 5
         run: bash liquid/tests/view/run.sh
-      - name: Save the signed full keyboard and its checksum
-        uses: actions/upload-artifact@v4
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 34]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: actions/download-artifact@v4
         with:
           name: PixelBoard-TinyASR-arm64
-          path: |
-            liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk
-            liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
-      - name: Test PixelBoard typing and optional controls on a disposable Android 14 emulator
-        timeout-minutes: 12
-        run: bash liquid/tests/device/emulator.sh
+          path: liquid/build
+      - name: Run PixelBoard in a disposable Android emulator
+        env:
+          EMULATOR_API: ${{ matrix.api }}
+        run: |
+          (cd liquid/build && sha256sum -c *.apk.sha256)
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          bash liquid/tests/device/emulator.sh
       - name: Save Android test screenshots and crash log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Android-keyboard-check
+          name: Android-keyboard-check-${{ matrix.api }}
           path: liquid/build/device/result/
           if-no-files-found: ignore
           retention-days: 7

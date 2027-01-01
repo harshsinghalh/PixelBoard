@@ -36,10 +36,10 @@ public class RecorderTest {
     }
 
     private void waitFor(BooleanSupplier condition) throws Exception {
-        long deadline=System.nanoTime()+25_000_000_000L;
+        int attempts=2500;
         while(!condition.getAsBoolean()) {
             shadowOf(Looper.getMainLooper()).idle();
-            if(System.nanoTime()>=deadline) fail("Timeout while waiting for recording callbacks");
+            if(--attempts<=0) fail("Timeout while waiting for recording callbacks");
             Thread.sleep(10);
         }
     }
