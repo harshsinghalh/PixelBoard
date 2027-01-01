@@ -144,13 +144,18 @@ def sanitize_apk(target_apk, input_apk, keystore_path):
 
     with tempfile.TemporaryDirectory(prefix='.pixelboard-apk-', dir=os.path.dirname(os.path.abspath(target_apk))) as workdir:
         source_apk = target_apk
-        if entries_to_restore:
+        bundled = os.getenv("PIXELBOARD_TINYASR_ARM64")
+        if entries_to_restore or bundled:
             print(f"🔧 Restoring {len(entries_to_restore)} pristine stock XML resource(s) from input APK...")
             source_apk = os.path.join(workdir, 'restored.apk')
             with zipfile.ZipFile(target_apk, 'r') as original, zipfile.ZipFile(source_apk, 'w') as restored:
                 for entry in original.infolist():
                     data = entries_to_restore.get(entry.filename)
                     restored.writestr(entry, original.read(entry) if data is None else data)
+
+                if bundled:
+                    from liquid_payload import add_arm64_payload
+                    add_arm64_payload(restored, bundled)
 
         aligned_apk = os.path.join(workdir, 'aligned.apk')
         signed_apk = os.path.join(workdir, 'signed.apk')

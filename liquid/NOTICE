@@ -1,0 +1,15 @@
+PixelBoard • Liquid Glass and on-device dictation, based on PixelBoard 1.4.3
+Source: https://github.com/harshsinghalh/PixelBoard/tree/feature/pixelboard-native-tinyasr
+PixelBoard extension and changes: GPL-3.0. Upstream host components remain under their respective terms.
+
+TinyASR by dkaraush and contributors, including en-es-it-pt.tzf and hi-mr-ur.tzf.
+https://github.com/dkaraush/tinyasr/tree/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454
+Apache-2.0. This build links the unmodified inference engine through an original JNI adapter.
+Training data credit per upstream: ESPnet YODAS v3, CC BY 3.0.
+https://huggingface.co/datasets/espnet/yodas3
+https://creativecommons.org/licenses/by/3.0/
+
+Silero VAD, MIT, https://github.com/snakers4/silero-vad
+Three.js r160, MIT, https://github.com/mrdoob/three.js
+Cosmos Orb was supplied for this integration. Its local copy adds scene controls and a white voice layer.
+Full third-party license texts are in the adjacent licenses directory.

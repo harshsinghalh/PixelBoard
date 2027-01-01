@@ -3273,6 +3273,9 @@ public final class GboardPatchesSettingsActivity extends Activity
                     }
                 }));
 
+        com.akshaykadam.pixelboard.extension.glass.GlassSettings.add(
+                this, patchesPrefs, uiRows, ramblerRows);
+
         List<GboardPatchesSettingsContract.Section> sections =
                 new ArrayList<GboardPatchesSettingsContract.Section>();
         sections.add(new GboardPatchesSettingsContract.Section(
