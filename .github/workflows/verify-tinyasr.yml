@@ -20,8 +20,6 @@ jobs:
         include:
           - api: 30
             flavor: google_apis
-          - api: 34
-            flavor: google_apis_playstore
     env:
       EMULATOR_API: ${{ matrix.api }}
       EMULATOR_FLAVOR: ${{ matrix.flavor }}

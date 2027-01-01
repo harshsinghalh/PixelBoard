@@ -39,7 +39,20 @@ adb shell getprop ro.product.cpu.abilist | tee "$out/result/abis.txt" | grep arm
 adb install build/PixelBoard-1.4.3-TinyASR-arm64.apk
 package=com.akshaykadam.pixelboard
 ime=$package/com.android.inputmethod.latin.LatinIME
-adb shell ime list -a -s | grep -F "$ime"
+# Package registration on a cold Play image can lag behind a large streamed install.
+for i in {1..25}; do
+    adb shell ime list -a -s > "$out/result/imes.txt"
+    if grep -Fq "$ime" "$out/result/imes.txt"; then break;fi
+    sleep 1
+done
+cat "$out/result/imes.txt"
+if ! grep -Fq "$ime" "$out/result/imes.txt"; then
+    adb shell dumpsys package "$package" | grep -iE 'LatinIME|InputMethod|Activity|installed=' | head -45 || true
+    adb logcat -d | grep -E 'InputMethodManagerService|com.akshaykadam.pixelboard' | tail -32 || true
+    adb shell am start -W -n "$package/com.google.android.apps.inputmethod.latin.preference.SettingsActivity"
+    sleep 4
+    adb shell ime list -a -s | grep -F "$ime"
+fi
 adb shell ime enable "$ime"
 adb shell ime set "$ime"
 adb shell settings put secure show_ime_with_hard_keyboard 1
