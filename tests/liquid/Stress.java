@@ -35,6 +35,8 @@ public final class Stress extends Instrumentation {
     }
     private void read(AccessibilityNodeInfo n) {
         if(n==null)return;
+        // Shift updates the text of an existing key. Refresh the node on Android 13.
+        if(n.getText()!=null && n.getText().length()==1)n.refresh();
         if(n.isVisibleToUser()) {
             Rect r=new Rect();
             n.getBoundsInScreen(r);
@@ -47,8 +49,6 @@ public final class Stress extends Instrumentation {
     }
     private void scan() {
         controls.clear();
-        // TextView labels can stay cached across Shift changes in a second window.
-        ui.clearCache();
         for(AccessibilityWindowInfo w:ui.getWindows()) {
             if(w.getType()!=AccessibilityWindowInfo.TYPE_INPUT_METHOD)continue;
             AccessibilityNodeInfo node=w.getRoot();
