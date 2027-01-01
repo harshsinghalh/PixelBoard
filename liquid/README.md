@@ -43,3 +43,5 @@ For a disposable test device only, build the two-field probe with bash liquid/te
 ## Design and compatibility
 
 The existing extension uses Android Views. A shared one-third-resolution keyboard backdrop feeds per-key Android RuntimeShader lenses on API 33+ with a tinted rim fallback for software drawing and earlier devices. The design samples the keyboard's generated colors, never the app under it. The original key hit targets, gestures, text layout and keyboard languages are inherited. The WebGL scene extends the supplied Cosmos Orb with Singularity, Liquid Voice, Galactic Core and Quantum Pulse. White caustics respond to smoothed amplitude and spectral energy. Low-RAM and reduced-motion devices use a native meter. See NOTICE for credits and upstream sources.
+
+The optional `PaletteTest` uses an Android Canvas and the production deck and key drawables on a fixed layout. Set the test JVM property `-Dglass.preview=preview.png` to save the four software-rendered examples. They illustrate the themes without claiming to capture a particular device or hardware lens.
