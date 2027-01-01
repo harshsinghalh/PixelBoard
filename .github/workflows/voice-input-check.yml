@@ -46,7 +46,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/audio-client/bin/activate"
           cd liquid/tests/device
-          sed -e 's/-no-audio /-grpc 8556 /g' -e 's/python3 tests\/device\/check_options.py/python3 tests\/device\/audio_probe.py/' emulator.sh > virtual.sh
+          sed -e 's/-no-audio /-grpc 8556 /g' -e 's/python3 tests\/device\/check_options.py/python3 tests\/device\/audio_probe.py/' -e '/^adb shell wm size/a python3 ../.github/scripts/wait_for_keyboard.py' emulator.sh > virtual.sh
           sed '/^settings()$/,$d' check_options.py > audio_probe.py
           cat ../../../.github/scripts/verify_audio.py >> audio_probe.py
           bash virtual.sh
