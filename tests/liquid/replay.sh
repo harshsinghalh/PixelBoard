@@ -62,7 +62,7 @@ else:
     sys.exit('Missing dictation switch')
 PY
 sleep 1
-adb shell screenrecord --size 540x960 --time-limit 24 --bit-rate 3000000 /sdcard/liquid.mp4 </dev/null >"$out/record.log" 2>&1 &
+adb shell screenrecord --size 540x960 --time-limit 39 --bit-rate 3000000 /sdcard/liquid.mp4 </dev/null >"$out/record.log" 2>&1 &
 recorder=$!
 adb shell am instrument -w -r org.pixelboard.probe/.Stress | tee "$result/status.txt"
 wait "$recorder" || cat "$out/record.log"

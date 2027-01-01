@@ -60,12 +60,11 @@ public final class Stress extends Instrumentation {
             await(()->{scan();return controls.containsKey(name);},"Missing "+name);
         } catch(AssertionError e) { throw new AssertionError(e+" IME controls "+controls.keySet()); }
     }
-    private void event(long start,int action,float x,float y) {
+    private void event(long start,int action,float x,float y,boolean synchronous) {
         MotionEvent e=MotionEvent.obtain(start,uptimeMillis(),action,x,y,0);
         e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        // Do not block the next motion sample on a GPU frame. The assertions below
-        // wait for the receiving editor or the next real IME screen after each batch.
-        try { require(ui.injectInputEvent(e,false),"Touch event refused"); }
+        // Wait for each discrete touch. Keep motion samples within one swipe asynchronous.
+        try { require(ui.injectInputEvent(e,synchronous),"Touch event refused"); }
         finally { e.recycle(); }
     }
     private void tap(String name) {
@@ -73,8 +72,9 @@ public final class Stress extends Instrumentation {
         if(r==null)r=controls.get(name.toUpperCase(Locale.ROOT));
         require(r!=null,"No control for "+name);
         long t=uptimeMillis();
-        event(t,MotionEvent.ACTION_DOWN,r.centerX(),r.centerY());
-        event(t,MotionEvent.ACTION_UP,r.centerX(),r.centerY());
+        event(t,MotionEvent.ACTION_DOWN,r.centerX(),r.centerY(),true);
+        sleep(12);
+        event(t,MotionEvent.ACTION_UP,r.centerX(),r.centerY(),true);
         touches++;
     }
     private void swipe() {
@@ -82,12 +82,12 @@ public final class Stress extends Instrumentation {
         require(start!=null&&end!=null,"Missing Orb panel");
         float y=(start.bottom+end.top)*.5f, x=start.centerX();
         long t=uptimeMillis();
-        event(t,MotionEvent.ACTION_DOWN,1.4f*x,y);
+        event(t,MotionEvent.ACTION_DOWN,1.4f*x,y,false);
         for(int i=1;i<=3;i++) {
             sleep(28);
-            event(t,MotionEvent.ACTION_MOVE,x*(1.4f-.25f*i),y);
+            event(t,MotionEvent.ACTION_MOVE,x*(1.4f-.25f*i),y,false);
         }
-        event(t,MotionEvent.ACTION_UP,x*.6f,y);
+        event(t,MotionEvent.ACTION_UP,x*.6f,y,false);
         report("Swipe duration "+(uptimeMillis()-t)+" ms");
     }
     private void capture(String name) throws IOException {
@@ -165,7 +165,7 @@ public final class Stress extends Instrumentation {
         capture("password");
         type("test",65);
         checkText(secret,"test");
-        for(int j=0;j<4;j++)tap("Delete");
+        for(int j=0;j<4;j++){tap("Delete");sleep(40);}
         checkText(secret,"");
         focus(normal);
         waitFor(MIC);
@@ -191,8 +191,8 @@ public final class Stress extends Instrumentation {
         }
         tap("?123"); waitFor("1");
         type("12345",60);checkText(normal,message+" 12345");
-        tap("ABC");waitFor(MIC);
-        for(int j=0;j<5;j++)tap("Delete");
+        tap("ABC");waitFor("?123");
+        for(int j=0;j<5;j++){tap("Delete");sleep(40);}
         checkText(normal,message+" ");
         report("STRESS PASSED including symbol layout. Total taps "+touches);
     }
