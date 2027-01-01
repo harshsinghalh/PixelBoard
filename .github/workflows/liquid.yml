@@ -48,3 +48,14 @@ jobs:
             liquid/build/PixelBoard-*.apk.sha256
           if-no-files-found: error
           retention-days: 14
+      - name: Open the keyboard and type in a disposable Android 11 emulator
+        timeout-minutes: 12
+        run: bash liquid/tests/device/emulator.sh
+      - name: Save Android test screenshots and crash log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-keyboard-check
+          path: liquid/build/device/result/
+          if-no-files-found: ignore
+          retention-days: 7
