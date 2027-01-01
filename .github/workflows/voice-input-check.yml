@@ -27,24 +27,26 @@ jobs:
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 200 'https://github.com/harshsinghalh/PixelBoard/releases/download/pixelboard-1.4.3-tinyasr-preview1/PixelBoard-1.4.3-TinyASR-arm64.apk' -o 'PixelBoard-1.4.3-TinyASR-arm64.apk'
           echo '456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a  PixelBoard-1.4.3-TinyASR-arm64.apk' | sha256sum -c -
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify 'PixelBoard-1.4.3-TinyASR-arm64.apk'
-      - name: Route a synthetic phrase to a virtual input on this disposable runner
+      - name: Set up the Android emulator microphone test client
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y pulseaudio pulseaudio-utils ffmpeg
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=emulator_output
-          pactl load-module module-null-sink sink_name=speech rate=48000 channels=2
-          pactl set-default-sink emulator_output
-          pactl set-default-source speech.monitor
-          test "$(pactl get-default-source)" = speech.monitor
-          ffmpeg -loglevel error -f lavfi -i "flite=text='Hello world.':voice=slt" -ar 48000 -ac 2 liquid/build/speech.wav
-      - name: Exercise the published APK using only the generated sound
-        env:
-          PULSE_SOURCE: speech.monitor
-          PULSE_SINK: emulator_output
-        run: |
+          echo '19075e650a70368ec3218868777fd224658038fd906ef5dc2d02666f54293b01  .github/scripts/hello.pcm' | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/audio-client"
+          source "$RUNNER_TEMP/audio-client/bin/activate"
+          pip install --disable-pip-version-check grpcio==1.76.0 grpcio-tools==1.76.0
           cd liquid/tests/device
-          sed -e 's/-no-audio //g' -e 's/python3 tests\/device\/check_options.py/python3 tests\/device\/audio_probe.py/' emulator.sh > virtual.sh
+          # Minimal wire-compatible input for the Android SDK EmulatorController.
+          cat > microphone.proto <<'PROTO'
+          syntax = "proto3";
+          package android.emulation.control;
+          message AudioFormat { uint64 samplingRate=1; uint32 channels=2; uint32 format=3; }
+          message AudioPacket { AudioFormat format=1; bytes audio=3; }
+          PROTO
+          python -m grpc_tools.protoc -I. --python_out=. microphone.proto
+      - name: Exercise the published APK using only the generated sound
+        run: |
+          source "$RUNNER_TEMP/audio-client/bin/activate"
+          cd liquid/tests/device
+          sed -e 's/-no-audio /-grpc 8556 /g' -e 's/python3 tests\/device\/check_options.py/python3 tests\/device\/audio_probe.py/' emulator.sh > virtual.sh
           sed '/^settings()$/,$d' check_options.py > audio_probe.py
           cat ../../../.github/scripts/verify_audio.py >> audio_probe.py
           bash virtual.sh
