@@ -11,6 +11,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.akshaykadam.pixelboard.extension.settings.GboardPatchesSettings;
 import org.junit.Test;
+import org.junit.After;
+import org.robolectric.android.controller.ActivityController;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -25,8 +27,15 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk=37, manifest=Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class GlassRenderTest {
+    private ActivityController<Activity> controller;
+
+    @After public void tearDown() {
+        if (controller!=null) controller.close();
+    }
+
     @Test public void keyGeometryAndListenerSurviveRefreshAndRestore() {
-        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        controller=Robolectric.buildActivity(Activity.class).setup();
+        Activity a=controller.get();
         FrameLayout board=new FrameLayout(a);
         SoftKeyView key=new SoftKeyView(a);
         TextView label=new TextView(a);
@@ -68,7 +77,8 @@ public class GlassRenderTest {
     }
 
     @Test public void lensCompilesOnAndroidAndRenders() throws Exception {
-        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        controller=Robolectric.buildActivity(Activity.class).setup();
+        Activity a=controller.get();
         View v=new View(a);
         v.layout(0,0,720,395);
         SharedPreferences p=GboardPatchesSettings.preferences(a);

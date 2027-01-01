@@ -1,0 +1,5 @@
+<resources>
+    <string name="name">PixelBoard Liquid</string>
+    <string name="qwerty">English (QWERTY)</string>
+    <item type="id" name="key_pos_header_power_key" />
+</resources>

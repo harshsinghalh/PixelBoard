@@ -1,6 +1,6 @@
 > **Liquid Glass development branch** · [Setup, offline dictation and build instructions](liquid/README.md) · [Test results](liquid/TEST_RESULTS.md)
 >
-> The download buttons below belong to upstream PixelBoard 1.4.3. Use `bash liquid/build.sh` to build the ARM64 version with Liquid Glass, TinyASR and Cosmos Orb.
+> The download buttons below belong to upstream PixelBoard 1.4.3. Use `bash liquid/build.sh` to build the separate PixelBoard Liquid Preview keyboard with TinyASR and Cosmos Orb. The full 1.4.3 host rejects development signatures.
 
 <div align="center">
 

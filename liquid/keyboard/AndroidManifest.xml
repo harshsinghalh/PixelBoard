@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.harshsinghalh.pixelboard.liquid">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <application android:label="@string/name" android:allowBackup="false"
+        android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar"
+        android:supportsRtl="true" android:usesCleartextTraffic="false" android:extractNativeLibs="false">
+        <activity android:name="com.akshaykadam.pixelboard.extension.glass.LiquidSetup"
+            android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name="com.akshaykadam.pixelboard.extension.glass.LiquidIme"
+            android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
+            <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/keyboard"/>
+        </service>
+    </application>
+</manifest>

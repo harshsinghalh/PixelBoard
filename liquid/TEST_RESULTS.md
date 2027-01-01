@@ -1,16 +1,20 @@
 # Liquid Glass development checks
 
-These results describe component tests for the 1.4.3 development build. They do not establish recognition accuracy, battery use, sustained frame rate or stability on a physical Android phone.
+The first full-host experiment installed on Android 11 and was selected as the active IME, then the app exited because the published release did not recognize the development certificate. The emulator also logged a native decoder crash under ARM translation. That experiment must not be installed. The current build packages a separate test keyboard with the shared features and keeps the host source integration for a maintainer build.
+
+These results describe tests for the shared code and preview. They do not establish recognition accuracy, battery use, sustained frame rate or stability on a physical Android phone.
 
 | Check | Observed result |
 | --- | --- |
-| ARM64 APK | Passed Android v3 signature verification and 16 KiB ZIP alignment. Minimum API 29. |
-| DEX | Resolved 300 distinct type, method and field references between rebuilt and retained extension classes, including inherited SDK methods. |
+| Preview APK | Android v3 signature verification and 16 KiB ZIP alignment are required during packaging. Minimum API 29. |
+| DEX | Resolved cross-component type, method and field references between rebuilt and retained extension classes, including inherited SDK methods. |
 | English TinyASR via desktop JNI | 500 successful open, stream, finish and release cycles. Each returned a partial hypothesis and a final result containing “keyboard”. Tested five buffer sizes. 2,670 seconds of repeated synthetic speech processed in 750.9 seconds. |
 | Continuous desktop session | One hour of PCM input in 188.3 seconds. A synthetic utterance followed by silence every minute produced 60 commits. |
 | Language selection | All seven choices initialized and emitted no words on the silence fixture. The unsupported code was rejected. Separate synthetic speech smoke checks are detailed below. |
 | Text and meter | 1,000 transcript sequences, 10,000 spectral frames, silence decay and field exclusions passed. |
 | Android graphics | Two Robolectric API 37 native graphics tests passed. The lens compiled, software drawing covered four appearances and 4,000 press states, and 1,000 layout requests preserved the key background instance. The fixture retained its geometry, listener, padding and original style on restoration. |
+| Android recording simulation | The Robolectric AudioRecord fixture ran the actual recording loop and native desktop recognizer. The English phrase returned 10 partial results and one complete sentence. Overlapping capture was refused. 20 cancellation cycles ended both worker threads without emitting words. |
+| Android palette render | A fourth JVM test rendered 132 keycaps across four example boards with the production drawables, and verified a change in color inside a key for each theme. |
 | Orb | 1,000 timed scene changes and 10,000 synthetic swipes passed. Pinch, vertical drag, cancellation and voice decay were checked. The local HTML also rendered in Chromium WebGL. |
 
 ## Speech quality observations

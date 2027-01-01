@@ -7,6 +7,8 @@ import android.view.View;
 import com.akshaykadam.pixelboard.extension.settings.GboardPatchesSettings;
 import java.io.*;
 import org.junit.Test;
+import org.junit.After;
+import org.robolectric.android.controller.ActivityController;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -19,6 +21,12 @@ import static org.junit.Assert.*;
 @Config(sdk=37, manifest=Config.NONE, qualifiers="xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public final class PaletteTest {
+    private ActivityController<Activity> controller;
+
+    @After public void tearDown() {
+        if (controller!=null) controller.close();
+    }
+
     static final int WIDTH=1000, HEIGHT=514;
     private void key(Canvas c, GlassSurface skin, int x,int y,int w,String text,boolean action) {
         GlassSurface.Key cap=new GlassSurface.Key(skin,x,y,action);
@@ -36,7 +44,8 @@ public final class PaletteTest {
         c.restore();
     }
     @Test public void renderPaletteExamples() throws IOException {
-        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        controller=Robolectric.buildActivity(Activity.class).setup();
+        Activity a=controller.get();
         SharedPreferences prefs=GboardPatchesSettings.preferences(a);
         String[] modes={"aurora","sky","black","solid"};
         String[] names={"Midnight Aurora","Light Sky","Pitch Black AMOLED","Reduce transparency"};

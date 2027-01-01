@@ -29,7 +29,7 @@ public final class GlassKeyboard {
             VoiceDock current = dock.get();
             if (current == null || !current.owns(ime,root)) {
                 if (current != null) current.dispose();
-                current = new VoiceDock(ime, root);
+                current = new VoiceDock(ime,root,GboardPatchesSettings.preferences(ime));
                 dock = new WeakReference<>(current);
             }
             current.schedule();

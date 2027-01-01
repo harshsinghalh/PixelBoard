@@ -12,7 +12,7 @@ if [[ ! -f build/development.jks ]]; then
   keytool -genkeypair -keystore build/development.jks -alias liquid -storepass:file build/.password \
     -keypass:file build/.password -dname "CN=PixelBoard Liquid Development" -keyalg RSA -keysize 3072 -validity 3650
 fi
-apk=build/PixelBoard-1.4.3-Liquid-TinyASR-arm64.apk
+apk=build/PixelBoard-Liquid-1.4.3-preview1.apk
 "$bt/apksigner" sign --ks build/development.jks --ks-pass file:build/.password \
   --ks-key-alias liquid --v4-signing-enabled false --out "$apk" build/aligned.apk
 rm build/aligned.apk

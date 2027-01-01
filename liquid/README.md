@@ -1,47 +1,39 @@
-# PixelBoard Liquid Glass and offline voice typing
+# PixelBoard Liquid
 
-This branch targets the ARM64 PixelBoard 1.4.3 Android release, built on Gboard 18.8.4. The fork retains the original release's Android 10 minimum and native architecture. It is a development build with its own signing identity. It uses the existing PixelBoard package name, so an official build signed with another key cannot be updated in place. Use a test device without that package to avoid losing keyboard data.
+This branch contains two related builds.
 
-## Try it
+* The **PixelBoard 1.4.3 source integration** connects Liquid Glass to PixelBoard’s key and settings callbacks. Its code is compiled and checked against the pinned 1.4.3 release. The published application rejects development signatures on startup. A full integrated distribution needs a supported build signed by its maintainer. Do not install the older re-signed experiment from failed workflow runs.
+* **PixelBoard Liquid Preview** is a separately installable Android keyboard in this fork. It runs the same glass drawables, microphone controller, recognition worker, language packs and Cosmos Orb, with its own English QWERTY layout. It does not contain the Gboard host, word prediction, glide typing or PixelBoard’s writing assistant. The official PixelBoard keyboard can remain installed.
 
-1. Enable PixelBoard in Android's on-screen keyboard settings and choose it as your input method.
-2. In PixelBoard settings open the keyboard appearance section. Liquid Glass is on by default. Pick Light Sky or Midnight Aurora, switch on Pitch Black AMOLED, or enable Reduce transparency for opaque caps. Turn Liquid Glass off to return to the host theme.
-3. In the voice section enable **TinyASR offline dictation**, grant the requested microphone permission and pick a language. Enable the keyboard's voice typing key if it is hidden. TinyASR uses its slot, so a layout without that slot will have no offline button. Turn TinyASR off to restore the usual microphone.
-4. In an ordinary text field tap the waveform. Read the partial result below the Orb. Final phrases go to the editor automatically. Done drains the audio queue and finalizes. Cancel discards unfinished audio and leaves previously committed phrases intact. Changing editor or hiding the IME ends the session. Password, numeric and phone fields cannot start local recording.
-5. Swipe horizontally to switch scenes. A slower drag rotates the globe. Pinch to zoom and tap a celestial object to explore. The scene timer restarts after a swipe. Turn off Cosmos Orb to use the compact native meter.
+## Try the preview
 
-**Language coverage.** English, Spanish, Italian and Portuguese share one pack. Hindi, Marathi and Urdu share a second. Pick one language at a time. On first use the app expands the requested pack and Silero VAD into private, non-backup storage. Leave about 85 MB free for both unpacked packs. Both packs are bundled in the APK. Changes to the active language take effect on the next recording.
+1. Install `PixelBoard-Liquid-1.4.3-preview1.apk` on an Android 10+ ARM64 or x86-64 device. Launch **PixelBoard Liquid**, enable the input method in Android settings, return to the app and choose it. Use the text field to try the keyboard. The keyboard icon switches input methods. The gear opens setup.
+2. Choose Midnight Aurora or Light Sky. Turn on Pitch Black AMOLED for a black backdrop, or Reduce transparency for opaque keys. Select a motion profile for release highlights.
+3. Enable **TinyASR offline dictation**, allow microphone access and choose a language. In a regular text field, tap the waveform. The first session expands bundled assets into private storage. Leave about 85 MB free for both packs. No network connection is required.
+4. Read the interim result below the Orb. Final phrases go to the current editor. Done drains and finalizes. Cancel discards unfinished audio and leaves already committed phrases intact. Hiding the keyboard or changing editors stops recording. Local dictation is unavailable in password, phone and numeric fields.
+5. Swipe horizontally to change scenes or wait 30 seconds for the next one. Drag slowly to rotate and pinch to zoom. Turn off Cosmos Orb to use the native level meter. Low-memory, reduced-motion and unsupported graphics configurations also use the meter.
 
-**Privacy.** Local recording uses one 16 kHz mono AudioRecord and one worker for the native recognizer. Bounded buffering stops capture if the device cannot keep up. No microphone stream or transcript is saved to disk by this integration. The WebView receives two meter values only. It has no JavaScript interface, file access, content access or network access. PixelBoard's other features, its host, and the app receiving text have their own network and storage behavior. This is not an offline guarantee for the entire host app.
+The language packs cover English, Spanish, Italian, Portuguese, Hindi, Marathi and Urdu. The manual keyboard uses Latin characters. See the [test report](TEST_RESULTS.md) for limitations in the synthetic speech checks. Always review dictated text.
 
-## Rebuild
+## Design and data handling
 
-Use Linux x86_64, JDK 21, Python 3.11+, curl, unzip, Rust 1.89.0 with the aarch64-linux-android target, Android SDK platform 36, build tools 36.0.0 and NDK r27d. Export JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Run from the checkout root.
+The keyboard uses one shared backdrop rendered at a third of the view dimensions. Android 13+ hardware rendering adds refraction through an AGSL lens per key. Software rendering and earlier devices use tinted gradients and rims. The backdrop is generated locally without sampling editor content. The supplied Cosmos Orb HTML retains the original scene. A local module adds four looks and moving white highlights driven by voice amplitude and spectral energy.
+
+The preview requests only microphone permission. One recorder captures 16 kHz mono PCM with a bounded queue. Neither recordings nor transcripts are written to disk by the keyboard. The isolated WebView receives only two level values. Its local asset handler serves the HTML, Three.js and the shader module. The keyboard checks one preceding character for spacing. The app that receives your text controls its own storage and network behavior.
+
+## Rebuild and test
+
+Use Linux x86-64, JDK 21, Python 3.11+, curl, unzip, Rust 1.89.0, Android platform 36, build tools 36.0.0, NDK r27d, GCC, Node 24 and FFmpeg with Flite. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. From the checkout root run
 
 ```sh
-rustup target add aarch64-linux-android
+rustup target add aarch64-linux-android x86_64-linux-android
 bash liquid/build.sh
-bash liquid/tests/run.sh 2
+bash liquid/tests/run.sh 10
+bash liquid/tests/view/run.sh
 ```
 
-The APK and SHA-256 receipt appear in liquid/build. The first build fetches the SHA-256-pinned release, Rust source, models, Three.js r160 and licenses. Subsequent builds reuse verified inputs. The original release supplies Android resources, generated settings catalogs, host code and native libraries. The script recompiles the two changed PixelBoard class families and the new glass package with javac and D8. It merges those classes with the original primary DEX using the repository's dexlib2 dependency. The compile-only resource symbols stay out of the APK. The script then bundles local assets and the ARM64 Rust/JNI library, aligns the package and signs with a development key. Keep the private liquid/build/development.jks and its password file for your own test upgrades. Never publish either file.
+The output is under `liquid/build/`. The first run downloads checksum-pinned dependencies. The extension check compiles the two changed class families and the glass package against Android, and checks their DEX references against the release. The APK build includes only the independent IME, shared extension classes, local assets and the two native libraries. It does not re-sign the published app. Keep the development keystore and password private for future updates. Each Actions run uses a separate test key, so differently signed preview builds do not install over one another.
 
-The upstream root build.sh and prebuilt .mpp files do not package the new assets or native library. Use **liquid/build.sh** for this variant. No stock APK, model binaries, third-party JavaScript bundles, private keys or generated APKs are in this source commit.
+The JVM suite uses Robolectric 4.18.1 and Android API 37 with native graphics. It also renders `PixelBoard-Glass-Preview.png` from the real drawables on a fixed example layout. For a longer desktop stress run use `STREAM_MINUTES=60 bash liquid/tests/run.sh 500`. The hour of simulated input alternates one 5.34-second utterance with silence every minute. The CI device check runs on an isolated Android 11 emulator using an ordinary editor and a password field. Test microphone capture, backgrounding, rotation, touch targets, thermal behavior and GPU rendering on a physical device before any production release.
 
-## Tests
-
-See [test results](TEST_RESULTS.md) for the scope of the development checks. The host suite needs Linux, GCC, Node 24 and FFmpeg with the flite filter. It generates a short synthetic English utterance, runs it through the same JNI adapter as Android and exercises all seven languages with silence. To repeat the long stress tests run
-
-```sh
-STREAM_MINUTES=60 bash liquid/tests/run.sh 500
-```
-
-The continuous session feeds a 5.34-second utterance followed by silence each minute, as fast as the host will process it. It is not one hour of microphone capture. The deterministic JavaScript suite tests the scene clock and synthetic pointer events. Android graphics tests in tests/view use JUnit 4.13.2, Robolectric 4.18.1 with API 37 and native graphics. They exercise real Android drawing classes and a fixture key. The fixture is separate from the app.
-
-For a disposable test device only, build the two-field probe with bash liquid/tests/device/build.sh. After installing the main package and selecting its keyboard, install liquid/build/device/Editor.apk and launch org.pixelboard.probe/.Editor. Verify that the normal input takes typed and dictated text, the password field has no TinyASR button, and dismissing the keyboard releases the microphone. Check voice permission denial, switching apps, rotation, repeated starts and audio interruptions on a real ARM64 phone before any production release.
-
-## Design and compatibility
-
-The existing extension uses Android Views. A shared one-third-resolution keyboard backdrop feeds per-key Android RuntimeShader lenses on API 33+ with a tinted rim fallback for software drawing and earlier devices. The design samples the keyboard's generated colors, never the app under it. The original key hit targets, gestures, text layout and keyboard languages are inherited. The WebGL scene extends the supplied Cosmos Orb with Singularity, Liquid Voice, Galactic Core and Quantum Pulse. White caustics respond to smoothed amplitude and spectral energy. Low-RAM and reduced-motion devices use a native meter. See NOTICE for credits and upstream sources.
-
-The optional `PaletteTest` uses an Android Canvas and the production deck and key drawables on a fixed layout. Set the test JVM property `-Dglass.preview=preview.png` to save the four software-rendered examples. They illustrate the themes without claiming to capture a particular device or hardware lens.
+Full PixelBoard builds use the project's own release tooling and signing requirements. The source changes are in the existing Android Views extension. The preview shares the renderer and speech classes directly. No upstream verification checks are changed.

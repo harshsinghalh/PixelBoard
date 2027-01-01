@@ -12,7 +12,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import com.akshaykadam.pixelboard.extension.settings.GboardPatchesSettings;
 
 /** IME-window scoped. The normal microphone stays intact underneath the opt-in local button. */
 final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
@@ -38,9 +37,9 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
         }
     };
 
-    VoiceDock(InputMethodService ime, View root) {
+    VoiceDock(InputMethodService ime, View root, SharedPreferences preferences) {
         this.ime=ime; this.root=root;
-        prefs=GboardPatchesSettings.preferences(ime);
+        prefs=preferences;
         micId=ime.getResources().getIdentifier("key_pos_header_power_key","id",ime.getPackageName());
         root.addOnAttachStateChangeListener(this);
         root.getViewTreeObserver().addOnGlobalLayoutListener(this);
@@ -49,7 +48,7 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
 
     boolean owns(InputMethodService service, View view) { return ime==service && root==view && !disposed; }
     void schedule() {
-        if (!disposed && !pending && (button!=null || prefs.getBoolean(GlassSettings.LOCAL,false)))
+        if (!disposed && !pending && (button!=null || prefs.getBoolean(GlassOptions.LOCAL,false)))
             pending=root.post(this);
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String name) {
@@ -83,13 +82,13 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
         EditorInfo info=ime.getCurrentInputEditorInfo();
         return !disposed && ime.isInputViewShown() && root.isShown()
                 && root.getWindowVisibility()==View.VISIBLE && info!=null && allowed(info.inputType)
-                && prefs.getBoolean(GlassSettings.LOCAL,false)
+                && prefs.getBoolean(GlassOptions.LOCAL,false)
                 && ime.getSystemService(UserManager.class).isUserUnlocked()
                 && !ime.getSystemService(KeyguardManager.class).isDeviceLocked();
     }
     private boolean current() {
         return session!=null && editor!=null && field==ime.getCurrentInputEditorInfo()
-                && editor==ime.getCurrentInputConnection() && ready() && GlassSettings.permitted(ime)
+                && editor==ime.getCurrentInputConnection() && ready() && GlassOptions.permitted(ime)
                 && ime.getSystemService(PowerManager.class).isInteractive();
     }
 
@@ -176,7 +175,7 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
 
     private void begin() {
         if (session!=null || !ready()) return;
-        if (!GlassSettings.permitted(ime)) {
+        if (!GlassOptions.permitted(ime)) {
             message("Enable microphone access in PixelBoard settings.");
             return;
         }
@@ -185,9 +184,9 @@ final class VoiceDock implements Runnable, View.OnAttachStateChangeListener,
         if (editor==null) return;
         View mic=visible(root,micId);
         if (mic==null) { close(); return; }
-        String lang=GlassSettings.language(prefs);
+        String lang=GlassOptions.language(prefs);
         try {
-            panel=new OrbPanel(ime,lang,prefs.getBoolean(GlassSettings.ORB,true),
+            panel=new OrbPanel(ime,lang,prefs.getBoolean(GlassOptions.ORB,true),
                     this::close, () -> {
                         if (session!=null) { panel.finishing(); session.finish(); }
                     });

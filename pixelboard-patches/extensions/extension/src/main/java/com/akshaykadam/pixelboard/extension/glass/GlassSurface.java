@@ -22,11 +22,11 @@ final class GlassSurface {
         density = view.getResources().getDisplayMetrics().density;
         width = view.getWidth();
         height = view.getHeight();
-        black = prefs.getBoolean(GlassSettings.BLACK, false);
-        sky = !black && "sky".equals(prefs.getString(GlassSettings.MODE, "aurora"));
-        solid = prefs.getBoolean(GlassSettings.SOLID, false);
-        profile = Math.max(0, Arrays.asList(GlassSettings.MOTIONS)
-                .indexOf(prefs.getString(GlassSettings.MOTION, "Normal")));
+        black = prefs.getBoolean(GlassOptions.BLACK, false);
+        sky = !black && "sky".equals(prefs.getString(GlassOptions.MODE, "aurora"));
+        solid = prefs.getBoolean(GlassOptions.SOLID, false);
+        profile = Math.max(0, Arrays.asList(GlassOptions.MOTIONS)
+                .indexOf(prefs.getString(GlassOptions.MOTION, "Normal")));
         ink = black ? Color.WHITE : sky ? 0xff111322 : 0xffeef1ff;
         top = black ? 0xff121212 : sky ? 0xfff5f7fb : 0xff2a2b52;
         base = black ? 0xff070707 : sky ? 0xffe9edf4 : 0xff1c1d3e;
