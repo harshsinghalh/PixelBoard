@@ -30,6 +30,7 @@ jobs:
       - name: Set up the Android emulator microphone test client
         run: |
           echo '19075e650a70368ec3218868777fd224658038fd906ef5dc2d02666f54293b01  .github/scripts/hello.pcm' | sha256sum -c -
+          echo '41f355815fec353eec674b998c2890663ed750b554a5cf2f1932d5a040e2e238  .github/scripts/fox.pcm' | sha256sum -c -
           python3 -m venv "$RUNNER_TEMP/audio-client"
           source "$RUNNER_TEMP/audio-client/bin/activate"
           pip install --disable-pip-version-check grpcio==1.76.0 grpcio-tools==1.76.0
