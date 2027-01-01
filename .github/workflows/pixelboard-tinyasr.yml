@@ -7,8 +7,10 @@ on:
       - "tools/*.py"
       - "build.sh"
       - 'liquid/**'
+      - '!liquid/tests/device/**'
+      - '!liquid/README.md'
       - 'pixelboard-patches/extensions/extension/src/main/java/**'
-      - '.github/workflows/pixelboard-tinyasr.yml'
+
 
 permissions:
   contents: read

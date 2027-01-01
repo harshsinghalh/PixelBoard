@@ -88,12 +88,23 @@ y=locate_bar()
 assert y, 'No TinyASR row visible'
 print('Dedicated offline shortcut visible at',y,flush=True)
 shell('input','tap',536,y)
-time.sleep(9)
+start=time.monotonic()
+time.sleep(1)
+shot('opening')
+# The first model extraction and native translation can be slow. Wait for the
+# actual enabled Done chip, sampling both ends of the panel to exclude the IME.
+while time.monotonic()-start < 90:
+    rgb=colors()
+    if (rgb(870,y+15)[0]>150 and rgb(540,y+80)[0]<15 and rgb(115,y+48)[0]<90):
+        break
+    if locate_bar(): raise AssertionError('Recording exited before reaching the listening state')
+    time.sleep(1)
+else:
+    raise AssertionError('Done button did not become active')
+print('Recorder entered listening mode in %.1f seconds'%(time.monotonic()-start),flush=True)
 shot('listening')
-assert not locate_bar()
-rgb=colors()
-assert rgb(870,y+15)[0]>140, 'Done button did not become active'
-print('Recorder entered listening mode',flush=True)
+time.sleep(4)
+shot('active')
 shell('input','swipe',750,1500,320,1500,300)
 time.sleep(2)
 shot('swipe')

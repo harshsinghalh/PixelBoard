@@ -1,0 +1,49 @@
+name: Verify the signed preview on Android 13 and 14
+on:
+  push:
+    branches: [feature/pixelboard-native-tinyasr]
+    paths: ['.github/workflows/pixelboard-android13-check.yml', 'liquid/tests/device/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  keyboard:
+    if: github.repository == 'harshsinghalh/PixelBoard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 34]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53123807372
+          github-token: ${{ github.token }}
+          name: PixelBoard-TinyASR-arm64
+          path: liquid/build
+      - name: Verify the signed candidate
+        run: |
+          echo '456c7d282cd860d601bb0fe2ffef88b80a8eac2437c8f31d37225a80f745b03a  liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk' | sha256sum -c -
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify liquid/build/PixelBoard-1.4.3-TinyASR-arm64.apk
+      - name: Run the keyboard and check the optional voice UI
+        env:
+          EMULATOR_API: ${{ matrix.api }}
+        run: bash liquid/tests/device/emulator.sh
+      - name: Collect emulator observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBoard-Android-${{ matrix.api }}
+          path: liquid/build/device/result/
+          if-no-files-found: ignore
+          retention-days: 7

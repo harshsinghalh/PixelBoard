@@ -7,7 +7,21 @@ out="$PWD/build/device"
 mkdir -p "$out/result"
 bash tests/device/build.sh
 image="system-images;android-${EMULATOR_API:-34};${EMULATOR_FLAVOR:-google_apis_playstore};x86_64"
-sdkmanager "emulator" "$image" >"$out/sdk.log"
+if [[ "${EMULATOR_API:-34}" == 33 ]]; then
+    # The newer API 33 images only support x86_64. Use Google's ARM-capable
+    # revision in this disposable runner, verified before running any of it.
+    image="system-images;android-33;google_apis;x86_64"
+    sdkmanager "emulator" >"$out/sdk.log"
+    curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 280 -fsSL \
+        https://dl.google.com/android/repository/sys-img/google_apis/x86_64-33_r10.zip -o "$out/api33.zip"
+    echo "71cd5ab0990ae34a98f48d1b282414219ba22160e253f7bf8d91d84a08d4da57  $out/api33.zip" | sha256sum -c -
+    location="$ANDROID_HOME/system-images/android-33/google_apis"
+    mkdir -p "$location"
+    unzip -qo "$out/api33.zip" -d "$location"
+    grep -F 'ro.system.product.cpu.abilist=x86_64,arm64-v8a' "$location/x86_64/build.prop"
+else
+    sdkmanager "emulator" "$image" >"$out/sdk.log"
+fi
 echo no | avdmanager create avd --name keyboard-test --package "$image" --device "pixel_2"
 export ANDROID_SERIAL=emulator-5554
 if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
@@ -18,7 +32,7 @@ emulator_pid=$!
 cleanup() {
     if kill -0 "$emulator_pid" 2>/dev/null; then
         timeout 8 adb logcat -d -b crash -t 120 >"$out/result/crashes.txt" || true
-        timeout 8 adb logcat -d -v brief -s PixelBoard AndroidRuntime libc DEBUG |
+        timeout 8 adb logcat -d -v brief -s PixelBoard AndroidRuntime libc DEBUG chromium AudioRecord AudioFlinger WebViewFactory |
             tail -n 140 >"$out/result/keyboard-log.txt" || true
         timeout 12 adb exec-out screencap -p >"$out/result/final.png" || true
         timeout 5 adb emu kill || true
