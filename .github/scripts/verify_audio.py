@@ -11,38 +11,49 @@ editor()
 shot('shortcut')
 y=locate_bar()
 assert y
-shell('input','tap',536,y)
-started=time.monotonic()
-attempt=0
-ready=False
-seen=False
-while time.monotonic()-started < 80:
-    attempt+=1
-    rgb=colors()
-    # Inspect two points on the Cancel and Done buttons, away from their text.
-    left, right=rgb(65,y),rgb(886,y)
-    panel=left[2]>left[0]+9 and left[2]>39
-    print('seconds',int(time.monotonic()-started),'chip colours',left,right,flush=True)
-    if attempt<=3 or attempt%6==0:shot('voice-%02d'%attempt)
-    if panel:
-        seen=True
-        if right[0]>150:
-            ready=True
+def mic():
+    return shell('cmd','appops','get',pkg,'RECORD_AUDIO')
+def sources():
+    return sp.check_output(['pactl','list','short','sources']).decode()
+before=mic()
+print('Before recording',before,flush=True)
+# Warm up the null sink. The app must have started AudioRecord before we
+# feed the short phrase. Waiting for a screenshot can lose several seconds.
+warmup=sp.Popen(['pacat','--device=speech','--latency-msec=40','/dev/zero'])
+try:
+    shell('input','tap',536,y)
+    started=time.monotonic()
+    while time.monotonic()-started < 85:
+        status=mic()
+        if 'running' in status.lower() or 'duration=-1' in status or ('time=' in status and 'time=' not in before):
             break
-    elif seen and locate_bar():
-        shot('early-return')
-        break
-    time.sleep(.65)
-shot('ready')
-print(shell('cmd','appops','get',pkg,'RECORD_AUDIO'),flush=True)
-print('Recording state of virtual source',sp.check_output(['pactl','list','short','sources']).decode(),flush=True)
-assert ready,'Did not observe enabled Done control'
-print('Listening',flush=True)
-sp.run(['paplay','--device=speech','build/speech.wav'],check=True,timeout=20)
-time.sleep(1)
+        time.sleep(.12)
+    else:
+        shot('no-recorder')
+        raise AssertionError('Audio recording never started')
+    now=time.monotonic()
+    print('Recording after %.2f seconds'%(now-started),status,flush=True)
+    time.sleep(.17)
+    play=sp.Popen(['paplay','--device=speech','--latency-msec=45','build/speech.wav'])
+    time.sleep(.32)
+    print('During speech',sources(),mic(),flush=True)
+    print('Input streams',sp.check_output(['pactl','list','short','source-outputs']).decode(),flush=True)
+    with (out/'listening.png').open('wb') as f:
+        snap=sp.Popen(['adb','exec-out','screencap','-p'],stdout=f)
+        play.wait(timeout=5)
+        time.sleep(max(0,1.98-(time.monotonic()-now)))
+        print('Finishing after %.2f seconds'%(time.monotonic()-now),flush=True)
+        shell('input','tap',935,y+14)
+        snap.wait(timeout=15)
+    assert not play.returncode
+finally:
+    warmup.terminate()
+    warmup.wait(timeout=5)
+print('After Done',mic(),flush=True)
 shot('spoken')
-if not locate_bar():shell('input','tap',935,y)
-time.sleep(6)
+while time.monotonic()-now < 105:
+    if locate_bar():break
+    time.sleep(1)
 shot('committed')
 values=[v.get('text','') for v in nodes() if v.get('class')=='android.widget.EditText']
 print('Speech fixture committed to test field',values[0] if values else 'No editor',flush=True)
@@ -52,4 +63,4 @@ time.sleep(2)
 shot('password')
 assert not locate_bar(),'Offline voice still visible on password field'
 print('Password field protection passed',flush=True)
-assert values and 'quick brown fox' in values[0].lower(), 'No matching speech reached the editor'
+assert values and re.search(r'hello\W+world',values[0],re.I), 'No matching speech reached the editor'

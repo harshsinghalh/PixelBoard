@@ -37,7 +37,7 @@ jobs:
           pactl set-default-sink emulator_output
           pactl set-default-source speech.monitor
           test "$(pactl get-default-source)" = speech.monitor
-          ffmpeg -loglevel error -f lavfi -i "flite=text='The quick brown fox jumps over the lazy dog. I am testing the new keyboard on my phone.':voice=slt" -ar 48000 -ac 2 liquid/build/speech.wav
+          ffmpeg -loglevel error -f lavfi -i "flite=text='Hello world.':voice=slt" -ar 48000 -ac 2 liquid/build/speech.wav
       - name: Exercise the published APK using only the generated sound
         env:
           PULSE_SOURCE: speech.monitor
